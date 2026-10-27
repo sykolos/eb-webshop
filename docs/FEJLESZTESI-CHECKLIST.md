@@ -10,7 +10,7 @@ Háttér és indoklás: [Átépítési terv](ATEPITESI-TERV.md). Eltérés eset�
 | Aktív mérföldkő | M23: Közös v6 publikus layout és webshop UI, STAGINGEN |
 | Következő fejlesztési feladat | M23.K5 staging vizuális ellenőrzés 390/768/1440 px-en, bejelentkezett partner/admin képernyőkkel; utána M22 tartalom- és partneri QA lezárása |
 | Alkalmazásfejlesztés ebből a checklistből | M01-M20 stagingen ellenőrzött; M21 frontend-kivezetés, natív kosár/kereső/navigáció, security headerek, health endpointok, integritás- és kapacitásjelentés, valamint átadási dokumentáció elkészült; külön chat nem része a rendszernek |
-| Utolsó igazolt staging kiadás | `48fb2a5ddeaa152b7b9fc6e8c33c15a4a8497f24`, GitHub Actions [run 40485031067](https://github.com/sykolos/eb-webshop/actions/runs/40485031067): bejelentkezett adminnál látható Adminpanel gomb, verify/deploy sikeres |
+| Utolsó igazolt staging kiadás | `194e73f32353432d631228d7fee4458bc748580d`, GitHub Actions [run 40486009805](https://github.com/sykolos/eb-webshop/actions/runs/40486009805): egyetlen adminpanel gomb és látható kijelentkezés, verify/deploy sikeres |
 | Aktuális munkaág a felméréskor | codex/m01-staging-foundation |
 | Meglévő workflow | D14 szerint működik: develop push -> verify -> deploy a meglévő hat SSH/path titokkal; nincs új kapcsoló vagy environment kapu |
 | Dokumentált staging cél | https://ebtest.dekor26.hu; szerveroldali állapot M01-ben ellenőrizendő |
@@ -1468,3 +1468,9 @@ Kiadási bejegyzéshez szükséges részletek:
 - A publikus fejlécben az `is_admin` felhasználó most a kosár mellett egy jól látható, piros **Adminpanel** gombot kap, amely közvetlenül az `/adminpanel` oldalra visz. Vendég és sima partner esetén a gomb nem jelenik meg.
 - Ellenőrzés: Blade cache, Vite build, diff-check; stagingen vendég `/` és `/login` 200, a `home-v6-admin-action` marker vendég HTML-ben nem szerepel.
 - Kiadás: `48fb2a5ddeaa152b7b9fc6e8c33c15a4a8497f24`, [GitHub Actions 40485031067](https://github.com/sykolos/eb-webshop/actions/runs/40485031067) verify/deploy sikeres.
+
+### 2026-10-27: Admin fejléc duplikáció és kijelentkezés javítása
+
+- Az admin felhasználónál a utility sávból kikerült a második Adminpanel link. A fejlécben egyetlen kiemelt Adminpanel gomb maradt, közvetlen `/adminpanel` célcímmel.
+- Bejelentkezett partner és admin számára látható, CSRF-védett POST-os Kijelentkezés gomb került a v6 fejlécbe. Vendég oldalon egyik auth műveleti gomb sem jelenik meg.
+- Ellenőrzés: Blade cache, Vite build és diff-check sikeres; vendég staging `/` és `/login` 200, adminpanel/kijelentkezés marker nem kerül a vendég HTML-be. A [40486009805](https://github.com/sykolos/eb-webshop/actions/runs/40486009805) verify/deploy sikeres.
