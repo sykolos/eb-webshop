@@ -42,6 +42,7 @@ class M15DashboardTrackingTest extends TestCase
     public function test_tracking_requires_consent_deduplicates_and_masks_sensitive_payload(): void
     {
         $this->withoutVite();
+        config(['site.analytics_enabled' => true]);
         $payload = ['email' => 'secret@example.com', 'price' => '1250', 'query' => 'kábel'];
         $event = ['event_uuid' => '8b0f2d55-0d59-4e78-8d43-6f64d94be111', 'event_name' => 'search', 'page_path' => '/kereses', 'payload' => $payload];
 
@@ -57,5 +58,16 @@ class M15DashboardTrackingTest extends TestCase
         $this->assertStringNotContainsString('secret@example.com', (string) $stored->payload);
         $this->assertStringNotContainsString('1250', (string) $stored->payload);
         $this->assertSame('kábel', json_decode($stored->payload, true)['query']);
+    }
+
+    public function test_disabled_measurement_hides_consent_and_stores_nothing(): void
+    {
+        $this->withoutVite();
+        config(['site.analytics_enabled' => false]);
+        $event = ['event_uuid' => '8b0f2d55-0d59-4e78-8d43-6f64d94be222', 'event_name' => 'search', 'page_path' => '/kereses'];
+
+        $this->withHeaders(['X-EB-Analytics-Consent' => 'accepted'])->postJson(route('tracking.events'), $event)->assertNoContent();
+        $this->assertDatabaseCount('activity_events', 0);
+        $this->get(route('contact'))->assertOk()->assertDontSee('eb-consent', false)->assertSee('Naszály út 18');
     }
 }

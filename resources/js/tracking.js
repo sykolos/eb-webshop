@@ -8,7 +8,7 @@ const setConsent = (value) => {
 };
 
 const sendEvent = (eventName, payload = {}) => {
-    if (cookieValue(CONSENT_COOKIE) !== 'accepted' || !window.crypto?.randomUUID) return;
+    if (!document.querySelector('#eb-consent') || cookieValue(CONSENT_COOKIE) !== 'accepted' || !window.crypto?.randomUUID) return;
     const token = document.querySelector('meta[name="csrf-token"]')?.content;
     if (!token) return;
     const url = new URL(location.href);
@@ -25,6 +25,8 @@ const sendEvent = (eventName, payload = {}) => {
 const initTracking = () => {
     if (location.pathname.startsWith('/adminpanel') || location.pathname.startsWith('/login')) return;
     const consent = document.querySelector('#eb-consent');
+    // D11: measurement is off unless the server renders the consent banner.
+    if (!consent) return;
     if (consent && !cookieValue(CONSENT_COOKIE)) consent.removeAttribute('hidden');
     document.querySelectorAll('[data-consent]').forEach((button) => button.addEventListener('click', () => setConsent(button.dataset.consent)));
     document.querySelectorAll('[data-consent-settings]').forEach((button) => button.addEventListener('click', () => consent?.removeAttribute('hidden')));

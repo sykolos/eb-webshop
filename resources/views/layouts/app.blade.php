@@ -15,6 +15,5 @@
     <main id="main-content" class="legacy-v6-page">@yield('content')</main>
     @include('components.home-v6.footer')
     @include('components.consent')
-    <button class="eb-consent-settings" type="button" data-consent-settings>Cookie beállítások</button>
 </body>
 </html>

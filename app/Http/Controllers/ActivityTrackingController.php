@@ -10,6 +10,11 @@ final class ActivityTrackingController extends Controller
 {
     public function store(Request $request, ActivityTrackingService $tracking)
     {
+        // D11 (2026-12-09): measurement is disabled for now; accept and drop.
+        if (! config('site.analytics_enabled')) {
+            return response()->noContent();
+        }
+
         $data = $request->validate([
             'event_uuid' => ['required', 'uuid'],
             'event_name' => ['required', Rule::in(ActivityTrackingService::EVENTS)],
