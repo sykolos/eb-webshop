@@ -107,6 +107,17 @@ class User extends Authenticatable implements MustVerifyEmail
             ->withTimestamps();
     }
 
+    private ?array $favoriteProductIdCache = null;
+
+    public function hasFavoriteProduct(int $productId): bool
+    {
+        $this->favoriteProductIdCache ??= array_flip(
+            $this->favoriteProducts()->pluck('user_favorites.product_id')->map(fn ($id) => (int) $id)->all()
+        );
+
+        return isset($this->favoriteProductIdCache[$productId]);
+    }
+
     public function preference()
     {
         return $this->hasOne(UserPreference::class);

@@ -68,7 +68,8 @@
                         </form>
                         <form action="{{ route('account.favorite.store', $product->id) }}" method="post">
                             @csrf
-                            <button type="submit" class="v6-button v6-button--outline v6-button--small">♡ Kedvencekhez adás / eltávolítás</button>
+                            @php($isFavorite = auth()->user()->hasFavoriteProduct((int) $product->id))
+                            <button type="submit" class="v6-button v6-button--outline v6-button--small" aria-pressed="{{ $isFavorite ? 'true' : 'false' }}">{{ $isFavorite ? '♥ Eltávolítás a kedvencekből' : '♡ Kedvencekhez adás' }}</button>
                         </form>
                     </div>
                 @else

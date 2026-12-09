@@ -129,6 +129,11 @@ class M10AccountTest extends TestCase
 
         $this->actingAs($user)->post(route('account.favorite.store', $product->id))->assertRedirect();
         $this->assertDatabaseHas('user_favorites', ['user_id' => $user->id, 'product_id' => $product->id]);
+        $this->assertTrue($user->fresh()->hasFavoriteProduct($product->id));
+        $this->actingAs($user->fresh())->get(route('product', $product->id))
+            ->assertOk()
+            ->assertSee('Eltávolítás a kedvencekből')
+            ->assertSee('aria-pressed="true"', false);
 
         $this->actingAs($user)->post(route('account.orders.reorder', $order))->assertRedirect(route('cart'));
         $cart = Cart::where('user_id', $user->id)->firstOrFail();

@@ -26,7 +26,8 @@
         @auth
             <form method="post" action="{{ route('account.favorite.store', $product->id) }}" class="home-v6-product-card__favorite">
                 @csrf
-                <button type="submit" aria-label="{{ $product->title }} mentése a kedvencek közé">♡</button>
+                @php($isFavorite = auth()->user()->hasFavoriteProduct((int) $product->id))
+                <button type="submit" aria-pressed="{{ $isFavorite ? 'true' : 'false' }}" @class(['is-favorite' => $isFavorite]) aria-label="{{ $product->title }} {{ $isFavorite ? 'eltávolítása a kedvencek közül' : 'mentése a kedvencek közé' }}">{{ $isFavorite ? '♥' : '♡' }}</button>
             </form>
         @endauth
     </div>
