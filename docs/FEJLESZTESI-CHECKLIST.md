@@ -10,7 +10,7 @@ Háttér és indoklás: [Átépítési terv](ATEPITESI-TERV.md). Az elkészült 
 | Aktív mérföldkő | M23: Közös v6 publikus layout és webshop UI, STAGINGEN |
 | Következő fejlesztési feladat | IG-001–IG-003 bejelentkezett staging átvétele és az IG-003 cím megerősítése, majd M23.K5 bejelentkezett vizuális ellenőrzés és M22 tartalom- és partneri QA |
 | Alkalmazásfejlesztés ebből a checklistből | M01-M21 stagingen ellenőrzött; M22 és M23 stagingen, a teljes átvételi kör nyitott |
-| Utolsó igazolt staging kiadás | `7ab6a95a1966845ce72b867f6808971827de2391`, GitHub Actions [run 48366093397](https://github.com/sykolos/eb-webshop/actions/runs/48366093397): IG-001–IG-003 és átadási dokumentáció, verify/deploy sikeres |
+| Utolsó igazolt staging kiadás | `f58d75cef358ed262d42341ed556ec72e045ee7d`, GitHub Actions [run 48386376647](https://github.com/sykolos/eb-webshop/actions/runs/48386376647): IG-004 statikus képek, IG-005 javítások, D11 és Naszály úti cím, verify/deploy sikeres |
 | Aktuális munkaág a felméréskor | codex/m01-staging-foundation |
 | Meglévő workflow | D14 szerint működik: develop push -> verify -> deploy a meglévő hat SSH/path titokkal; nincs új kapcsoló vagy environment kapu |
 | Dokumentált staging cél | https://ebtest.dekor26.hu; 2026-12-09: `/health/live` és `/health/ready` HTTP 200 |
@@ -184,8 +184,8 @@ A vásárlás backendben rögzített üzleti esemény és a külső viselkedési
 | IG-001 | Admin közvetlenül vehessen fel partnert a Létrehozás fülön | Adminjogosultság, aktív partner és számlázási rekord, ismételt email elutasítása, meglévő jelszó-visszaállítás használható. A publikus partnerkérelmek folyamata megmarad. | M10, M12, D03, D04 | STAGINGEN (`7ab6a95`), BEJELENTKEZETT PRÓBA NYITOTT |
 | IG-002 | A webshop oldalszámai egymás mellett jelenjenek meg | Kártyás és lista nézetben, valamint keresésnél a lapozó vízszintes és kisebb szélességen törhet, a keresés és a nézet megmarad oldalváltáskor. | M23.02, M23.07, M23.K5 | STAGINGEN (`7ab6a95`), VIZUÁLIS PRÓBA NYITOTT |
 | IG-003 | Kapcsolatoldalon névvel ellátott telefonok és külön számlázási szám | Három megadott név–szám pár, külön számlázási leírás és kattintható számok, látható telephelycím. Új címhez pontosítás kell. | M14, D08 | TELEFONOK STAGINGEN ELLENŐRIZVE (`7ab6a95`); a cím 2026-12-09-én 2600 Vác, Naszály út 18-ra javítva |
-| IG-004 | „A képek egyáltalán nem működnek” | A feltöltött képek PHP nélkül, statikusan érkeznek (PUBLIC_PATH/media), nincs 508-as tárhelykorlát-hiba; a meglévő képek deploykor átkerülnek; 10 MB-os kép feltölthető; kosár és termékoldal képfallbackje működik. | M22.10, M21, DEPLOYMENT.md | KÓD KÉSZ, lásd 2026-12-09 átnézési bejegyzés |
-| IG-005 | Teljes átnézés: hibák javítása | Kosár mobil túlcsordulás, fiók-h1, kedvenc visszajelzés, „PARTNERFÓKÓK” elírás, termékgaléria bélyegképek, kézzel felvett partner email-hitelesítése jelszóbeállításkor, hero kép méret. | M22/M23, IG-001 | KÓD KÉSZ, lásd 2026-12-09 átnézési bejegyzés |
+| IG-004 | „A képek egyáltalán nem működnek” | A feltöltött képek PHP nélkül, statikusan érkeznek (PUBLIC_PATH/media), nincs 508-as tárhelykorlát-hiba; a meglévő képek deploykor átkerülnek; 10 MB-os kép feltölthető; kosár és termékoldal képfallbackje működik. | M22.10, M21, DEPLOYMENT.md | STAGINGEN ELLENŐRIZVE (`f58d75c`) |
+| IG-005 | Teljes átnézés: hibák javítása | Kosár mobil túlcsordulás, fiók-h1, kedvenc visszajelzés, „PARTNERFÓKÓK” elírás, termékgaléria bélyegképek, kézzel felvett partner email-hitelesítése jelszóbeállításkor, hero kép méret. | M22/M23, IG-001 | STAGINGEN ELLENŐRIZVE (`f58d75c`) |
 
 ## M00. Összevetés és folytatható munkalista
 
@@ -1519,3 +1519,10 @@ Kiadási bejegyzéshez szükséges részletek:
 - Ellenőrzés: teljes PHPUnit (DeploymentPackageTest nélkül, mert a gépen nincs Git Bash) zöld, új `SyncMediaScriptTest`; Vite build sikeres. A `tests/Deployment/remote.sh` a CI-ban fut.
 - Üzleti döntésre vár (nem találgatva): D04 munkakörök, D08 végleges tartalom/jogi szövegek és M22.14 hero/kategória tartalom, 81 termék képe.
 - Felhasználói válasz (2026-12-09): a telephely 2600 Vác, Naszály út 18 (a Zrínyi Miklós utcai cím hibás volt, javítva a `config/site.php`-ban és a régi kapcsolati nézetben). D11: a mérés egyelőre kimarad (`ANALYTICS_ENABLED=false`, a hozzájárulási sáv és az eseményrögzítés kikapcsolva, később bekapcsolható); az emailszolgáltató a saját marad; külön rendelési fiók nem kell, a rendelési leveleket is a noreply küldi. A staging és éles `.env` `MAIL_FROM_ADDRESS` értékét erre kell állítani; ezt a kód nem írja felül.
+
+### 2026-12-09: IG-004, IG-005 és D11 staging kiadás
+
+- Commitok: `a82f726` (IG-004), `3159293` (IG-001 emailhitelesítés), `acfa57f` (IG-005), `6530016` (napló), `f58d75c` (D11, cím). A felhasználó jóváhagyásával `develop` = `f58d75c` HTTPS-pushsal, fast-forward `5c3db4f`-ről.
+- GitHub Actions [run 48386376647](https://github.com/sykolos/eb-webshop/actions/runs/48386376647): verify és deploy sikeres (a `tests/Deployment/remote.sh` média-forgatókönyvekkel együtt).
+- Staging próba: a 24 katalógusoldal mind a 199 termékképe egyszerre kérve 199 × 200 `image/webp` 0,8 s alatt (a kiadás előtt ugyanez 199 × 508 volt). A képválasz Apache statikus fájl (Last-Modified, Laravel Cache-Control nélkül). `/health/ready`: database, storage, media rendben. A `/contact` oldalon 2600 Vác, Naszály út 18 szerepel, Zrínyi utcai cím nincs; hozzájárulási sáv nem jelenik meg; a főoldal a WebP hero képet használja.
+- Nyitott: bejelentkezett partner/admin próba stagingen (nincs staging tesztfiók a munkamenetben), D04, D08/M22.14 tartalom, 81 termék képe, a staging/éles `.env` `MAIL_FROM_ADDRESS` noreply értékének ellenőrzése a tárhelyen.
