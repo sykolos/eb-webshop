@@ -52,6 +52,21 @@ class M12UserManagementTest extends TestCase
         $this->post(route('adminpanel.users.user_store'), $data)->assertForbidden();
     }
 
+    public function test_password_reset_of_admin_created_partner_verifies_the_email(): void
+    {
+        $partner = User::factory()->create(['email_verified_at' => null, 'account_status' => 'active']);
+        $token = \Illuminate\Support\Facades\Password::broker()->createToken($partner);
+
+        $this->post(route('password.update'), [
+            'token' => $token,
+            'email' => $partner->email,
+            'password' => 'Uj-Partner-Jelszo-2026!',
+            'password_confirmation' => 'Uj-Partner-Jelszo-2026!',
+        ])->assertSessionHasNoErrors()->assertRedirect(route('login'));
+
+        $this->assertNotNull($partner->fresh()->email_verified_at);
+    }
+
     public function test_admin_user_list_supports_company_role_and_order_activity_filters(): void
     {
         $this->withoutVite();

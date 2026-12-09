@@ -353,7 +353,10 @@ Route::post('/reset-password', function (Request $request) {
         $request->only('email', 'password', 'password_confirmation', 'token'),
         function (User $user, string $password) {
             $user->forceFill([
-                'password' => Hash::make($password)
+                'password' => Hash::make($password),
+                // The reset link reached this mailbox, so the address is proven
+                // (needed for admin-created partners, IG-001).
+                'email_verified_at' => $user->email_verified_at ?? now(),
             ])->setRememberToken(Str::random(60));
  
             $user->save();
