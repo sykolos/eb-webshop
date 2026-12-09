@@ -8,9 +8,9 @@ Háttér és indoklás: [Átépítési terv](ATEPITESI-TERV.md). Az elkészült 
 | Mező | Aktuális érték |
 | --- | --- |
 | Aktív mérföldkő | M23: Közös v6 publikus layout és webshop UI, STAGINGEN |
-| Következő fejlesztési feladat | IG-001–IG-003 staging kiadása és átvétele a Git-felhatalmazás szerint, majd M23.K5 bejelentkezett vizuális ellenőrzés és M22 tartalom- és partneri QA |
+| Következő fejlesztési feladat | IG-001–IG-003 bejelentkezett staging átvétele és az IG-003 cím megerősítése, majd M23.K5 bejelentkezett vizuális ellenőrzés és M22 tartalom- és partneri QA |
 | Alkalmazásfejlesztés ebből a checklistből | M01-M21 stagingen ellenőrzött; M22 és M23 stagingen, a teljes átvételi kör nyitott |
-| Utolsó igazolt staging kiadás | `194e73f32353432d631228d7fee4458bc748580d`, GitHub Actions [run 40486009805](https://github.com/sykolos/eb-webshop/actions/runs/40486009805): egyetlen adminpanel gomb és látható kijelentkezés, verify/deploy sikeres |
+| Utolsó igazolt staging kiadás | `7ab6a95a1966845ce72b867f6808971827de2391`, GitHub Actions [run 48366093397](https://github.com/sykolos/eb-webshop/actions/runs/48366093397): IG-001–IG-003 és átadási dokumentáció, verify/deploy sikeres |
 | Aktuális munkaág a felméréskor | codex/m01-staging-foundation |
 | Meglévő workflow | D14 szerint működik: develop push -> verify -> deploy a meglévő hat SSH/path titokkal; nincs új kapcsoló vagy environment kapu |
 | Dokumentált staging cél | https://ebtest.dekor26.hu; 2026-12-09: `/health/live` és `/health/ready` HTTP 200 |
@@ -181,9 +181,9 @@ A vásárlás backendben rögzített üzleti esemény és a külső viselkedési
 
 | Azonosító | Kérés és példa | Elfogadási feltétel | Kapcsolat / függőség | Állapot |
 | --- | --- | --- | --- | --- |
-| IG-001 | Admin közvetlenül vehessen fel partnert a Létrehozás fülön | Adminjogosultság, aktív partner és számlázási rekord, ismételt email elutasítása, meglévő jelszó-visszaállítás használható. A publikus partnerkérelmek folyamata megmarad. | M10, M12, D03, D04 | HELYBEN ELLENŐRZÖTT |
-| IG-002 | A webshop oldalszámai egymás mellett jelenjenek meg | Kártyás és lista nézetben, valamint keresésnél a lapozó vízszintes és kisebb szélességen törhet, a keresés és a nézet megmarad oldalváltáskor. | M23.02, M23.07, M23.K5 | HELYBEN ELLENŐRZÖTT |
-| IG-003 | Kapcsolatoldalon névvel ellátott telefonok és külön számlázási szám | Három megadott név–szám pár, külön számlázási leírás és kattintható számok, látható telephelycím. Új címhez pontosítás kell. | M14, D08 | TELEFONOK HELYBEN ELLENŐRIZVE, CÍMPONTOSÍTÁS NYITOTT |
+| IG-001 | Admin közvetlenül vehessen fel partnert a Létrehozás fülön | Adminjogosultság, aktív partner és számlázási rekord, ismételt email elutasítása, meglévő jelszó-visszaállítás használható. A publikus partnerkérelmek folyamata megmarad. | M10, M12, D03, D04 | STAGINGEN (`7ab6a95`), BEJELENTKEZETT PRÓBA NYITOTT |
+| IG-002 | A webshop oldalszámai egymás mellett jelenjenek meg | Kártyás és lista nézetben, valamint keresésnél a lapozó vízszintes és kisebb szélességen törhet, a keresés és a nézet megmarad oldalváltáskor. | M23.02, M23.07, M23.K5 | STAGINGEN (`7ab6a95`), VIZUÁLIS PRÓBA NYITOTT |
+| IG-003 | Kapcsolatoldalon névvel ellátott telefonok és külön számlázási szám | Három megadott név–szám pár, külön számlázási leírás és kattintható számok, látható telephelycím. Új címhez pontosítás kell. | M14, D08 | TELEFONOK STAGINGEN ELLENŐRIZVE (`7ab6a95`), CÍMPONTOSÍTÁS NYITOTT |
 
 ## M00. Összevetés és folytatható munkalista
 
@@ -1499,3 +1499,11 @@ Kiadási bejegyzéshez szükséges részletek:
 - IG-003: a Kapcsolat oldalon a három kért név–szám pár és külön számlázási hívószám szerepel. A megadott telephelycím továbbra is 2600 Vác, Zrínyi Miklós utca 42/b. Eltérő vagy új címhez pontos címadat szükséges.
 - Helyi ellenőrzés: PHP 8.2.31 alatt 122 PHPUnit teszt és 567 assertion sikeres. A két deploy-csomagteszt a teljes kör helyi próbáján a várt Git Bash hiánya miatt nem igazolt, a sikeres újrafuttatásból kimaradt. A Vite build, PHP lint, Blade cache, route-list és diff-check sikeres. Edge-ben 390/768/1440 px-en ellenőrizve a kártyás és lista lapozó, valamint a négy hívható szám. Mindkét webshopnézetben megmaradt a keresés a második oldalon. A bejelentkezett admin böngészőből sikeresen létrehozott egy partnert az izolált tesztadatbázisban.
 - Migráció és új környezeti változó nincs. A három kérés kódja a helyi munkafában készült, commit és staging kiadás nélkül. Következő ellenőrzés a tesztkiadás után az admin partnerfelvétel, a lapozó és a kapcsolati oldal staging próbája.
+
+### 2026-12-09: IG-001–IG-003 staging kiadás
+
+- Commitok: `e88209a` (IG-001), `2f16c9c` (IG-002), `488adbd` (IG-003), `7ab6a95` (átadási dokumentáció és napló). A felhasználó jóváhagyásával `develop` = `7ab6a95a1966845ce72b867f6808971827de2391` HTTPS-pushsal; az `origin/develop` (`194e73f`) őse volt, force push nem kellett.
+- GitHub Actions [run 48366093397](https://github.com/sykolos/eb-webshop/actions/runs/48366093397): verify és deploy sikeres.
+- Helyi előellenőrzés: 124 tesztből 123 sikeres; a `DeploymentPackageTest` a gépen hiányzó Git Bash miatt bukott, a CI-ben sikeres.
+- Staging próba: `/health/live`, `/health/ready`, `/`, `/login` HTTP 200. A `/contact` oldalon mind a négy név és `tel:` hivatkozás, a számlázási szöveg és a Zrínyi Miklós utcai cím megjelenik. A kiadott `v6` CSS tartalmazza a vízszintes `.pagination` szabályt. Az admin útvonalak vendégként a korábbi viselkedés szerint 404-et adnak.
+- Nyitott: bejelentkezett admin partnerfelvétel és a lapozó vizuális próbája stagingen (tesztfiókkal), valamint az IG-003 telephelycím (2600 Vác, Zrínyi Miklós u. 42/b) felhasználói megerősítése.
