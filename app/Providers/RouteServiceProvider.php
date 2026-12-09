@@ -62,7 +62,23 @@ class RouteServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('login', function (Request $request) {
-            return Limit::perMinute(5)->by($this->identityKey($request));
+            // Per-identity limit plus a per-IP ceiling, so one address cannot
+            // cycle through many e-mail addresses (credential stuffing).
+            return [
+                Limit::perMinute(5)->by($this->identityKey($request)),
+                Limit::perMinute(20)->by('login-ip|'.$request->ip()),
+            ];
+        });
+
+        RateLimiter::for('two-factor', function (Request $request) {
+            return [
+                Limit::perMinute(5)->by('2fa|'.($request->user()?->id ?: 'guest')),
+                Limit::perMinute(10)->by('2fa-ip|'.$request->ip()),
+            ];
+        });
+
+        RateLimiter::for('search', function (Request $request) {
+            return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
         });
 
         RateLimiter::for('registration', function (Request $request) {

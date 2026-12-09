@@ -81,8 +81,8 @@ Route::post('/shop/view-mode', function (\Illuminate\Http\Request $request) {
     session(['shop_view' => $request->view]);
     return back();
 })->name('shop.setViewMode');
-Route::get('/shop/quick-products', [PagesController::class, 'quickProductsAjax'])->name('shop.quick.products');
-Route::get('search/autocomplete', [PagesController::class, 'autocomplete'])->name('search.autocomplete');
+Route::get('/shop/quick-products', [PagesController::class, 'quickProductsAjax'])->middleware('throttle:search')->name('shop.quick.products');
+Route::get('search/autocomplete', [PagesController::class, 'autocomplete'])->middleware('throttle:search')->name('search.autocomplete');
 Route::get('search/',[PagesController::class,'search'])->name('search');
 //cart
 
@@ -135,6 +135,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/adminpanel/security/2fa/challenge', [AdminTwoFactorController::class, 'challenge'])
         ->name('admin.2fa.challenge');
     Route::post('/adminpanel/security/2fa/challenge', [AdminTwoFactorController::class, 'verify'])
+        ->middleware('throttle:two-factor')
         ->name('admin.2fa.verify');
 });
 
@@ -209,8 +210,8 @@ Route::group(['prefix'=>'account','middleware'=>'auth'],function(){
         Route::post('/offers/{offer}/publish', [OfferAdminController::class, 'publish'])->name('adminpanel.offers.publish');
         Route::post('/offers/{offer}/archive', [OfferAdminController::class, 'archive'])->name('adminpanel.offers.archive');
         Route::get('/security/2fa', [AdminTwoFactorController::class, 'setup'])->name('admin.2fa.setup');
-        Route::post('/security/2fa/confirm', [AdminTwoFactorController::class, 'confirm'])->name('admin.2fa.confirm');
-        Route::post('/security/2fa/disable', [AdminTwoFactorController::class, 'disable'])->name('admin.2fa.disable');
+        Route::post('/security/2fa/confirm', [AdminTwoFactorController::class, 'confirm'])->middleware('throttle:two-factor')->name('admin.2fa.confirm');
+        Route::post('/security/2fa/disable', [AdminTwoFactorController::class, 'disable'])->middleware('throttle:two-factor')->name('admin.2fa.disable');
         Route::get('/partner-requests', [PartnerRegistrationRequestController::class, 'index'])->name('adminpanel.partner-requests');
         Route::post('/partner-requests/{registrationRequest}', [PartnerRegistrationRequestController::class, 'update'])->name('adminpanel.partner-requests.update');
         

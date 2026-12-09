@@ -12,6 +12,9 @@ use Illuminate\Validation\ValidationException;
 
 final class CartService
 {
+    /** Upper bound per cart line, in packs; protects totals and integer columns. */
+    public const MAX_QUANTITY = 9999;
+
     public function forUser(User|int $user): Cart
     {
         $userId = $user instanceof User ? $user->getKey() : (int) $user;
@@ -56,7 +59,7 @@ final class CartService
                 ]);
 
                 if ($productId && $quantity) {
-                    $this->addLocked($cart, $productId, (int) $quantity);
+                    $this->addLocked($cart, $productId, (int) $quantity, clamp: true);
                 }
             }
 
@@ -75,6 +78,9 @@ final class CartService
     {
         if ($packCount < 1) {
             throw ValidationException::withMessages(['quantity' => 'A mennyiség legalább 1 legyen.']);
+        }
+        if ($packCount > self::MAX_QUANTITY) {
+            throw ValidationException::withMessages(['quantity' => 'Egy tételből legfeljebb '.self::MAX_QUANTITY.' csomag rendelhető.']);
         }
 
         $product = Products::published()->find($productId);
@@ -106,7 +112,7 @@ final class CartService
         return DB::transaction(function () use ($user, $itemId, $change) {
             $cart = $this->forUser($user);
             $item = $cart->items()->whereKey($itemId)->lockForUpdate()->firstOrFail();
-            $item->quantity = max(1, $item->quantity + $change);
+            $item->quantity = min(self::MAX_QUANTITY, max(1, $item->quantity + $change));
             $item->save();
             $cart->forceFill(['last_activity_at' => now()])->save();
 
@@ -192,11 +198,22 @@ final class CartService
         ];
     }
 
-    private function addLocked(Cart $cart, int $productId, int $quantity): CartItem
+    private function addLocked(Cart $cart, int $productId, int $quantity, bool $clamp = false): CartItem
     {
         $item = $cart->items()->where('product_id', $productId)->lockForUpdate()->first();
 
+        if ($clamp) {
+            // Login-time session migration must never fail; cap silently.
+            $quantity = max(0, min($quantity, self::MAX_QUANTITY - (int) ($item?->quantity ?? 0)));
+            if ($quantity === 0) {
+                return $item;
+            }
+        }
+
         if ($item) {
+            if ($item->quantity + $quantity > self::MAX_QUANTITY) {
+                throw ValidationException::withMessages(['quantity' => 'Egy tételből legfeljebb '.self::MAX_QUANTITY.' csomag rendelhető.']);
+            }
             $item->increment('quantity', $quantity);
             return $item->fresh();
         }

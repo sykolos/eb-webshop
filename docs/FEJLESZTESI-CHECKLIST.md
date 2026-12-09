@@ -186,6 +186,7 @@ A vásárlás backendben rögzített üzleti esemény és a külső viselkedési
 | IG-003 | Kapcsolatoldalon névvel ellátott telefonok és külön számlázási szám | Három megadott név–szám pár, külön számlázási leírás és kattintható számok, látható telephelycím. Új címhez pontosítás kell. | M14, D08 | TELEFONOK STAGINGEN ELLENŐRIZVE (`7ab6a95`); a cím 2026-12-09-én 2600 Vác, Naszály út 18-ra javítva |
 | IG-004 | „A képek egyáltalán nem működnek” | A feltöltött képek PHP nélkül, statikusan érkeznek (PUBLIC_PATH/media), nincs 508-as tárhelykorlát-hiba; a meglévő képek deploykor átkerülnek; 10 MB-os kép feltölthető; kosár és termékoldal képfallbackje működik. | M22.10, M21, DEPLOYMENT.md | STAGINGEN ELLENŐRIZVE (`f58d75c`) |
 | IG-005 | Teljes átnézés: hibák javítása | Kosár mobil túlcsordulás, fiók-h1, kedvenc visszajelzés, „PARTNERFÓKÓK” elírás, termékgaléria bélyegképek, kézzel felvett partner email-hitelesítése jelszóbeállításkor, hero kép méret. | M22/M23, IG-001 | STAGINGEN ELLENŐRIZVE (`f58d75c`) |
+| IG-006 | Biztonsági és kockázati átvilágítás javításai | Laravel/Symfony frissítés ismert sérülékenységek nélkül; 2FA-korlát és kötelező admin 2FA; Host-ellenőrzés; biztonságos return_to; IP-alapú belépési limit; deploy előtti DB-mentés, napi DB- és heti fájlmentés; indexek; database queue; 12 órás session-plafon; kosár-, keresés- és feltöltésvalidáció. | M21, D14, DEPLOYMENT.md | HELYBEN TESZTELVE, KIADÁSRA VÁR |
 
 ## M00. Összevetés és folytatható munkalista
 
@@ -1535,3 +1536,15 @@ Kiadási bejegyzéshez szükséges részletek:
 - Helyben javítva, kiadásra vár: 6 admin oldal (kategóriák, egységek, terméklista, rendelés részletek, import előnézet, ticketek) nem mutatta a hibaüzeneteket (pl. „Terméket tartalmazó kategória nem törölhető.”); az alkalmazás nyelve angolra volt rögzítve és a hu fordítási fájlok angolok voltak, ezért a validációs üzenetek angolul jelentek meg; most `APP_LOCALE` alapértéke `hu`, magyar validation/auth/passwords/pagination fordítással.
 - Adathiba (üzleti javítás): 9 termék cikkszáma „.”, a `19-20343-200` cikkszám kétszer szerepel; az import ezért 11 hibás sort jelez az exportált fájl visszatöltésekor.
 - Nem próbálva, mert emailt küld: próbarendelés, kézi partnerfelvétel (IG-001), ticket és partnerkérelem (automatizmusok), rendelésstátusz-váltás. Előfeltétel: a staging `.env`-ben `STAGING_MAIL_TO=sykolos6@gmail.com` (a felhasználó állítja be).
+
+### 2026-12-09: IG-006 biztonsági és kockázati javítások
+
+- Forrás: a 2026-12-09-i átvilágítás (M1–M4, K1–K7, A1–A9). Függőségek: laravel/framework 12.70.0 → 12.76.0, Symfony 7.4.24/25, Guzzle 7.17.5; `composer audit` és `npm audit` tiszta.
+- Biztonság: `throttle:two-factor` a 2FA ellenőrzésen, megerősítésen és kikapcsoláson; adminnak kötelező a 2FA (`ADMIN_2FA_REQUIRED`, alapértelmezetten be; tesztekben ki), beállítás nélkül a setup oldalra kerül, kikapcsolni nem lehet. `TrustHosts` bekapcsolva (APP_URL és aldomainjei, plusz `TRUSTED_HOSTS`). `return_to` csak `/`-rel kezdődő, nem `//` és nem `/\` útvonal. Belépés: e-mail+IP 5/perc mellett IP 20/perc. Jelszócsere: modellen át ment, remember tokent cserél, a többi eszköz kijelentkezik, auditnapló. Regisztráció: honeypot mező.
+- Adatvesztés: `backup:database` (mysqldump `--single-transaction`, jelszó csak környezeti változóban, gzip, megőrzés) és `backup:files` (storage/app tar.gz); ütemezve napi 02:30 és vasárnap 03:00, cél `storage/backups`. A deploy a karbantartási mód után, a migráció előtt `.db-backups`-ba ment, hibánál leáll a kódcsere előtt. Kódmentésből a legújabb 10 marad. Kosárürítés a rendelés tranzakcióján belül.
+- Teljesítmény: indexek `orders(user_id, created_at)`, `items(order_id)`, `items(product_id)` (csak ha nincs ilyen vezető oszlopú index). Queue: ha `QUEUE_CONNECTION` nem sync, az ütemező percenként rövid `queue:work`-öt indít. Session-élettartam legfeljebb 720 perc. Keresés: string, max. 100 karakter, LIKE-escape, `throttle:search` 60/perc.
+- Egyéb: kosársor legfeljebb 9999 csomag (belépéskori kosárátvételnél csonkol); SVG termékkép tiltva; `public/error_log`, `app/storage/logs/laravel.log`, `.env.develop` kikerült a verziókezelésből. Deploy: `SSH_KNOWN_HOSTS` secret esetén ellenőrzött host kulcs.
+- Elhalasztva: CSP nonce (`unsafe-inline` kivezetése) 11 inline szkript és 18 inline eseménykezelő átírását és vizuális QA-t igényli.
+- Ellenőrzés: 152 PHPUnit teszt OK (új: `SecurityAuditFixesTest`), deploy-integrációs teszt 11/11 PASS, shellcheck OK, `npm run build` OK.
+- Tárhelyen beállítandó: staging secretben `QUEUE_CONNECTION=database`, `SESSION_LIFETIME=480`, helyes `APP_URL`; `SSH_KNOWN_HOSTS` secret; az admin fiókhoz 2FA beállítása az első belépéskor; mentések tárhelyen kívüli másolata.
+

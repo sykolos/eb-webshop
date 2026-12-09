@@ -32,6 +32,7 @@
             @endif
             <form class="auth-v6-form auth-v6-form--registration" action="{{ route('register.submit') }}" method="post">
                 @csrf
+                <div aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden"><label for="reg-website">Weboldal</label><input id="reg-website" type="text" name="website" tabindex="-1" autocomplete="off"></div>
                 @if($returnTo)<input type="hidden" name="return_to" value="{{ $returnTo }}">@endif
                 <div class="auth-v6-form-grid">
                     <label for="name">Kapcsolattartó neve<input type="text" id="name" name="name" value="{{ old('name') }}" autocomplete="name" required></label>

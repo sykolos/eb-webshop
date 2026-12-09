@@ -26,6 +26,13 @@ class Admin
         }
 
         $user = Auth::user();
+
+        if (config('two_factor.required') && $user->is_admin && !$user->hasTwoFactorEnabled()
+            && !$request->routeIs('admin.2fa.setup', 'admin.2fa.confirm')) {
+            return redirect()->route('admin.2fa.setup')
+                ->with('warning', 'Az adminfelület használatához kapcsold be a kétlépcsős belépést.');
+        }
+
         $verifiedKey = config('two_factor.verified_session_key');
         if ($user->hasTwoFactorEnabled() && $request->session()->get($verifiedKey) !== $user->id) {
             return redirect()->route('admin.2fa.challenge');

@@ -51,3 +51,7 @@ Desktop.ini
 /bootstrap/public-path.php
 /public/media
 /public/error_log
+
+# Stray host logs and local env copies never belong in git
+/app/storage/
+/storage/backups/

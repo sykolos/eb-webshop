@@ -106,11 +106,28 @@ The Linux deployment test runs as sudo bash tests/Deployment/remote.sh on an
 isolated runner. Its nine filesystem scenarios simulate PHP/Artisan, not a real
 database. SQLite tests do not prove MySQL migration compatibility.
 
+## Backups (IG-006)
+
+- Before migrations, after maintenance mode starts, the release runs the
+  candidate's `artisan backup:database --label=pre-deploy` into
+  `/home/USER/ebtest/.db-backups` (newest 10 kept). A failed dump stops the
+  release before code replacement; the site returns to live mode.
+- The scheduler writes a daily database dump (02:30) and a weekly archive of
+  `storage/app` (Sunday 03:00) to `storage/backups` (BACKUP_PATH,
+  BACKUP_KEEP_DATABASE=14, BACKUP_KEEP_FILES=4, BACKUP_ENABLED). These stay on
+  the same server: copy them off the host regularly.
+- Restore: `gunzip -c db-....sql.gz | mysql DBNAME` with the site in maintenance
+  mode; uploads: `tar -xzf files-....tar.gz -C storage/app`, then rerun the media
+  sync from the deploy script.
+- Code snapshots in `.deploy-backups` are pruned to the newest 10.
+- Optional `SSH_KNOWN_HOSTS` secret (`ssh-keyscan -p PORT HOST`, verified by
+  hand) pins the server host key; without it the workflow warns.
+
 ## Recovery and remaining work
 
 Code snapshots are in /home/USER/ebtest/.deploy-backups/TIMESTAMP-SHA, with
 checksums. They exclude .env, database data, uploaded media and runtime storage.
-They are not a database/media backup, and no automatic retention deletion runs.
+They are not a database/media backup (see Backups); the newest 10 are kept.
 
 After a failure, stop further deploys and inspect the private preflight.log or
 application log. Do not print credentials, environment files or customer data.

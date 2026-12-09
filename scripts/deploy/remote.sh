@@ -96,10 +96,16 @@ echo 'Candidate environment and application validated before maintenance.'
 backup="$base/.deploy-backups/$(date -u +%Y%m%dT%H%M%SZ)-$revision"
 mkdir "$backup"
 echo 'Creating the previous-release backup.'
-# These are code snapshots. DB/uploads require the independent backup/restore procedure.
+# These are code snapshots. The database dump follows in .db-backups; uploads
+# are archived weekly by the scheduler (backup:files).
 tar -C "$app" -czf "$backup/app.tgz" --exclude='./.env*' --exclude='./storage' --exclude='./bootstrap/cache/*.php' .
 tar -C "$public" -czf "$backup/public.tgz" --exclude='./storage' --exclude='./media' --exclude='./.well-known' .
 (cd "$backup" && sha256sum app.tgz public.tgz > SHA256SUMS)
+# Keep the newest code snapshots only; shared hosting quota is limited.
+mapfile -t old_backups < <(find "$base/.deploy-backups" -mindepth 1 -maxdepth 1 -type d -name '20*' | sort | head -n -10)
+for old_backup in "${old_backups[@]}"; do
+  [[ $old_backup == "$base/.deploy-backups/"20* ]] && rm -rf -- "$old_backup"
+done
 
 if [[ ! -f "$app/.env" ]]; then
   install -m 600 "$candidate/.env" "$app/.env"
@@ -108,6 +114,12 @@ if [[ -f "$app/artisan" ]]; then
   echo 'Entering maintenance mode.'
   (cd "$app" && "$php_bin" artisan down --render=errors::503 --retry=60)
   maintenance_started=true
+  # Database dump before any migration; a failed dump stops the release while
+  # the current code is still in place. The candidate carries the new command
+  # and a copy of the live environment.
+  echo 'Creating the pre-deploy database backup.'
+  mkdir -p "$base/.db-backups"
+  (cd "$candidate" && "$php_bin" artisan backup:database --path="$base/.db-backups" --keep=10 --label=pre-deploy)
 fi
 
 # Remove stale runtime code, but never environment, uploads or runtime storage.

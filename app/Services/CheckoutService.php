@@ -83,6 +83,13 @@ class CheckoutService
                     $order->items()->create($line);
                 }
 
+                // Empty the cart in the same transaction: either the order and
+                // the emptied cart are both stored, or neither is.
+                if ($cart instanceof Cart) {
+                    $cart->items()->delete();
+                    $cart->forceFill(['last_activity_at' => now(), 'converted_at' => now()])->save();
+                }
+
                 \Illuminate\Support\Facades\Log::info('Order placed.', [
                     'order_id' => $order->id,
                     'order_number' => $order->order_number,

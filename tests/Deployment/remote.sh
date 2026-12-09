@@ -30,6 +30,7 @@ case "$1" in
     case "$2" in
       down) mkdir -p storage/framework; touch storage/framework/down ;;
       migrate) [[ ${FAIL_MIGRATION:-0} != 1 ]] ;;
+      backup:database) [[ ${FAIL_DB_BACKUP:-0} != 1 ]]; mkdir -p "${3#--path=}"; touch "${3#--path=}/db-test-pre-deploy.sql.gz" ;;
       up) rm -f storage/framework/down ;;
       config:cache) touch bootstrap/cache/config.php ;;
     esac ;;
@@ -105,8 +106,28 @@ tar -xzf "$backup/public.tgz" -C "$home/restored/public"
 [[ $(cat "$home/restored/app/app/old.php") == old-code ]]
 [[ $(cat "$home/restored/public/old.js") == old-public ]]
 [[ ! -e "$home/restored/app/.env" && ! -e "$home/restored/app/storage" && ! -e "$home/restored/public/media" ]]
+[[ -f "$base/.db-backups/db-test-pre-deploy.sql.gz" ]]
+db_backup_line=$(grep -n 'artisan backup:database' "$TRACE_FILE" | cut -d: -f1)
+migrate_line=$(grep -n 'artisan migrate' "$TRACE_FILE" | cut -d: -f1)
+[[ $down_line -lt $db_backup_line && $db_backup_line -lt $migrate_line ]]
+grep 'artisan backup:database' "$TRACE_FILE" | grep -q '/preflight\.'
 assert_private_cleanup
 echo 'PASS: ordered preflight, deployment, preservation and code snapshot unpacking'
+
+prepare
+if FAIL_DB_BACKUP=1 deploy; then exit 1; fi
+[[ $(cat "$app/app/old.php") == old-code && ! -e "$app/app/new.php" ]]
+[[ ! -f "$app/storage/framework/down" ]]
+if grep -q 'artisan migrate' "$TRACE_FILE"; then exit 1; fi
+assert_private_cleanup
+echo 'PASS: failed database backup stops the release before code replacement and migrations'
+
+prepare
+for i in $(seq -w 1 12); do mkdir -p "$base/.deploy-backups/200001${i}T000000Z-old"; done
+deploy
+[[ $(find "$base/.deploy-backups" -mindepth 1 -maxdepth 1 -type d | wc -l) == 10 ]]
+[[ ! -e "$base/.deploy-backups/20000101T000000Z-old" ]]
+echo 'PASS: code snapshots are pruned to the newest ten'
 
 prepare
 printf 'APP_ENV=production\n' > "$app/.env"

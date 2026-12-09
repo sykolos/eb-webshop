@@ -10,7 +10,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use App\Support\PasswordRules;
+use App\Support\SafeRedirect;
 use App\Http\Requests\LoginRequest;
 use App\Services\AuditLogger;
 use App\Services\CartService;
@@ -32,6 +34,13 @@ class AuthController extends Controller
     
     //register user
     public function postregister(Request $request){
+        // Honeypot: real users never see or fill the "website" field.
+        if (filled($request->input('website'))) {
+            \Illuminate\Support\Facades\Log::notice('Registration honeypot triggered.', ['ip' => $request->ip()]);
+
+            return redirect()->route('login')->with('status', 'A partnerkérelmed beérkezett. Jóváhagyás után emailben vagy a megadott adatokkal tudsz belépni.');
+        }
+
         $data = $request->validate([
             'name' => ['required', 'string', 'min:3', 'max:225'],
             'email' => ['required', 'email', 'max:225', 'unique:users,email'],
@@ -81,8 +90,8 @@ class AuthController extends Controller
         });
 
         $loginParameters = [];
-        $returnTo = $request->input('return_to');
-        if (is_string($returnTo) && str_starts_with($returnTo, '/') && !str_starts_with($returnTo, '//')) {
+        $returnTo = SafeRedirect::localPath($request->input('return_to'));
+        if ($returnTo !== null) {
             $loginParameters['return_to'] = $returnTo;
         }
 
@@ -140,8 +149,8 @@ class AuthController extends Controller
                 return redirect()->route('admin.2fa.challenge');
             }
 
-            $returnTo = $request->input('return_to');
-            if (is_string($returnTo) && str_starts_with($returnTo, '/') && !str_starts_with($returnTo, '//')) {
+            $returnTo = SafeRedirect::localPath($request->input('return_to'));
+            if ($returnTo !== null) {
                 return redirect($returnTo);
             }
 
@@ -176,10 +185,15 @@ class AuthController extends Controller
         }
 
 
-        #Update the new Password
-        User::whereId(auth()->user()->id)->update([
-            'password' => Hash::make($request->new_password)
-        ]);
+        #Update the new Password, rotate the remember token and keep only this
+        # session signed in (AuthenticateSession re-stores this session's hash and
+        # logs out the other devices).
+        $user = $request->user();
+        $user->forceFill(['password' => Hash::make($request->new_password)])
+            ->setRememberToken(Str::random(60));
+        $user->save();
+        $request->session()->regenerate();
+        app(AuditLogger::class)->record('auth.password.changed', $user);
 
         return back()->with("status", "A jelszó sikeresen cserélve!");
 }

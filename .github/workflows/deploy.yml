@@ -99,6 +99,7 @@ jobs:
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
           PUBLIC_PATH: ${{ secrets.PUBLIC_PATH }}
           ENV_DEVELOP: ${{ secrets.ENV_DEVELOP }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
           DEPLOY_PHP_BIN: ${{ vars.DEPLOY_PHP_BIN }}
         run: |
           set -euo pipefail
@@ -114,9 +115,19 @@ jobs:
           PHP_BIN=${DEPLOY_PHP_BIN:-php}
           [[ $PHP_BIN =~ ^[a-zA-Z0-9_./-]+$ ]] || exit 1
           export SSHPASS="$SSH_PASSWORD"
-          # Preserve the established connection settings; pinned host keys are deferred.
-          ssh_args=(-p "$SSH_PORT" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=4)
-          scp_args=(-P "$SSH_PORT" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=4)
+          # Pinned host key when the SSH_KNOWN_HOSTS secret is set (output of
+          # `ssh-keyscan -p PORT HOST`, verified once by hand). Without it the old
+          # unpinned behaviour remains, with a visible warning.
+          if [[ -n ${SSH_KNOWN_HOSTS:-} ]]; then
+            known_hosts="$RUNNER_TEMP/known_hosts"
+            printf '%s\n' "$SSH_KNOWN_HOSTS" > "$known_hosts"
+            host_opts=(-o StrictHostKeyChecking=yes -o UserKnownHostsFile="$known_hosts")
+          else
+            echo '::warning::SSH_KNOWN_HOSTS secret missing; the server host key is not verified.'
+            host_opts=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null)
+          fi
+          ssh_args=(-p "$SSH_PORT" "${host_opts[@]}" -o LogLevel=ERROR -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=4)
+          scp_args=(-P "$SSH_PORT" "${host_opts[@]}" -o LogLevel=ERROR -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=4)
           target="$SSH_USER@$SSS_HOST"
           incoming="$(dirname "$DEPLOY_PATH")/.deploy-incoming/$GITHUB_SHA"
           sshpass -e ssh "${ssh_args[@]}" "$target" "umask 077; mkdir -p '$incoming'"

@@ -96,6 +96,10 @@ class AdminTwoFactorController extends Controller
         $user = $request->user();
         abort_unless($user?->is_admin && $user->hasTwoFactorEnabled(), 403);
 
+        if (config('two_factor.required')) {
+            return back()->withErrors(['password' => 'A kétlépcsős belépés adminisztrátoroknak kötelező, nem kapcsolható ki.']);
+        }
+
         if (!Hash::check($validated['password'], $user->password)) {
             return back()->withErrors(['password' => 'A jelszó nem egyezik.']);
         }

@@ -171,6 +171,7 @@ class PagesController extends Controller
     
     public function orderpage(Request $request, CategoryTreeService $tree, FilterCatalogService $filters, PricingService $pricing)
     {
+        $request->validate(self::catalogQueryRules());
         $query = Products::published()->with('category', 'product_unit', 'media');
         $activeCategory = $this->resolveShopCategory($request->get('category'));
 
@@ -203,10 +204,11 @@ class PagesController extends Controller
 
         if ($request->filled('search')) {
             $query->where(function ($q) use ($request) {
-                $q->where('title', 'like', "%{$request->search}%")
-                ->orWhere('serial_number', 'like', "%{$request->search}%")
-                ->orWhere('manufacturer', 'like', "%{$request->search}%")
-                ->orWhere('description', 'like', "%{$request->search}%");
+                $term = '%'.self::escapeLike((string) $request->search).'%';
+                $q->where('title', 'like', $term)
+                ->orWhere('serial_number', 'like', $term)
+                ->orWhere('manufacturer', 'like', $term)
+                ->orWhere('description', 'like', $term);
             });
         }
 
@@ -300,7 +302,7 @@ class PagesController extends Controller
         if ($categoryId == 12 && $request->filled('hossz')) {
             $query->where(function ($q) use ($request) {
                 foreach ((array) $request->hossz as $value) {
-                    $q->orWhere('title', 'like', "%{$value}%");
+                    $q->orWhere('title', 'like', '%'.self::escapeLike((string) $value).'%');
                 }
             });
         }
@@ -333,6 +335,7 @@ class PagesController extends Controller
     }
     public function quickProductsAjax(Request $request, CategoryTreeService $tree, PricingService $pricing)
     {
+        $request->validate(self::catalogQueryRules());
         $query = Products::published()->with('product_unit', 'media');
 
         // Kiemelt termékek
@@ -359,9 +362,10 @@ class PagesController extends Controller
         // Keresés
         if ($request->filled('search')) {
             $query->where(function ($q) use ($request) {
-                $q->where('title', 'like', "%{$request->search}%")
-                ->orWhere('serial_number', 'like', "%{$request->search}%")
-                ->orWhere('description', 'like', "%{$request->search}%");
+                $term = '%'.self::escapeLike((string) $request->search).'%';
+                $q->where('title', 'like', $term)
+                ->orWhere('serial_number', 'like', $term)
+                ->orWhere('description', 'like', $term);
             });
         }
 
@@ -433,7 +437,7 @@ class PagesController extends Controller
 
     public function search(Request $request){
         $request->validate(
-            ['query'=>'required|min:3']
+            ['query'=>'required|string|min:3|max:100']
         );
 
         $query=$request->input('query');
@@ -443,16 +447,16 @@ class PagesController extends Controller
 
     public function autocomplete(Request $request)
     {
-        $query = trim((string) $request->get('q', ''));
-        if (mb_strlen($query) < 2) {
+        $query = trim(is_string($request->get('q')) ? $request->get('q') : '');
+        if (mb_strlen($query) < 2 || mb_strlen($query) > 100) {
             return response()->json(['results' => []]);
         }
 
         $results = Products::published()
             ->where(fn ($builder) => $builder
-                ->where('title', 'like', '%'.$query.'%')
-                ->orWhere('serial_number', 'like', '%'.$query.'%'))
-            ->orderByRaw('CASE WHEN serial_number LIKE ? THEN 0 ELSE 1 END', [$query.'%'])
+                ->where('title', 'like', '%'.self::escapeLike($query).'%')
+                ->orWhere('serial_number', 'like', '%'.self::escapeLike($query).'%'))
+            ->orderByRaw('CASE WHEN serial_number LIKE ? THEN 0 ELSE 1 END', [self::escapeLike($query).'%'])
             ->orderBy('title')
             ->limit(8)
             ->get(['id', 'slug', 'title', 'serial_number', 'image'])
@@ -517,5 +521,20 @@ class PagesController extends Controller
             $product->setAttribute('pricing', $priceMap[(int) $product->id] ?? null);
         });
     }
-}
 
+    /** Catalog query parameters: scalar, bounded search terms (arrays caused 500s). */
+    private static function catalogQueryRules(): array
+    {
+        return [
+            'search' => ['nullable', 'string', 'max:100'],
+            'hossz' => ['nullable', 'array', 'max:20'],
+            'hossz.*' => ['nullable', 'string', 'max:50'],
+        ];
+    }
+
+    /** Treat %, _ and \ in user input literally inside LIKE patterns. */
+    private static function escapeLike(string $value): string
+    {
+        return str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $value);
+    }
+}

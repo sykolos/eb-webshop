@@ -10,7 +10,7 @@ class CartController extends Controller
     public function addtocart(Request $request, int $id, int $q, string $m, CartService $carts)
     {
         $validated = $request->validate([
-            'quantity' => ['required', 'integer', 'min:1'],
+            'quantity' => ['required', 'integer', 'min:1', 'max:'.CartService::MAX_QUANTITY],
         ]);
 
         $carts->add($request->user(), $id, (int) $validated['quantity']);
