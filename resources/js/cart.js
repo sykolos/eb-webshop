@@ -72,12 +72,13 @@ document.addEventListener('DOMContentLoaded', () => {
             const body = new URLSearchParams({key: button.dataset.key || ''});
             if (!remove) body.set('change', button.classList.contains('btn-increase') ? '1' : '-1');
             try {
-                await request(remove ? routes.remove : routes.update, {
+                const data = await request(remove ? routes.remove : routes.update, {
                     method: remove ? 'DELETE' : 'POST',
                     headers: {'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8'},
                     body,
                 });
-                await Promise.all([showPreview(), fetch(routes.count, {headers: {Accept: 'application/json'}}).then((response) => response.json()).then((data) => setCount(data.count))]);
+                if (data && data.count !== undefined) setCount(data.count);
+                await showPreview();
             } catch {
                 preview.innerHTML = '<div class="home-v6-cart-preview__empty">A kosár frissítése nem sikerült.</div>';
             }

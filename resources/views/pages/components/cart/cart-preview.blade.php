@@ -1,5 +1,5 @@
 @if(count($lines) > 0)
-    <div class="home-v6-cart-preview__heading"><strong>Kosár előnézete</strong><span>{{ count($lines) }} tétel</span></div>
+    <div class="home-v6-cart-preview__heading"><strong>Kosár előnézete</strong><span>{{ count($lines) }} termék</span></div>
     <ul class="home-v6-cart-preview__items">
         @foreach($lines as $line)
             @php
