@@ -1,4 +1,5 @@
 <section class="shop-v6-results" aria-label="Terméktalálatok">
+    @if(session('success'))<div class="shop-v6-alert" role="status">{{ session('success') }}</div>@endif
     <header class="shop-v6-results__header">
         <strong>{{ $products->total() }} termék találat</strong>
         <form action="{{ route('orderpage') }}" method="get">

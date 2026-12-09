@@ -152,7 +152,7 @@ body.v6-body a { color: inherit; }
     display: flex;
     align-items: center;
     background-color: #111418;
-    background-image: url('/img/electrobusiness-hero.png');
+    background-image: url('/img/electrobusiness-hero.webp');
     background-position: center right;
     background-size: cover;
     color: var(--eb-white);
@@ -248,7 +248,7 @@ body.v6-body a { color: inherit; }
 .eb-consent-settings { position: fixed; z-index: 70; right: 12px; bottom: 12px; border-color: var(--eb-line); background: var(--eb-white); color: var(--eb-ink); font-size: 11px; }
 .eb-consent:not([hidden]) ~ .eb-consent-settings { display: none; }
 
-.v6-data-table-wrap { overflow-x: auto; }
+.v6-data-table-wrap { position: relative; overflow-x: auto; }
 .v6-data-table { width: 100%; border-collapse: collapse; min-width: 620px; }
 .v6-data-table th, .v6-data-table td { padding: 13px 12px; border-bottom: 1px solid var(--eb-line); text-align: left; vertical-align: middle; }
 .v6-data-table th { color: var(--eb-muted); font-size: 12px; font-weight: 700; text-transform: uppercase; }
@@ -315,7 +315,7 @@ body.v6-body a { color: inherit; }
 .v6-form textarea { resize: vertical; }
 .v6-check { display: inline-flex !important; grid-template-columns: auto 1fr !important; align-items: center; gap: 8px !important; font-weight: 500 !important; }
 .v6-check input { width: 18px !important; min-height: 18px !important; }
-.v6-table-wrap { overflow-x: auto; border: 1px solid var(--eb-line); border-radius: var(--eb-radius); background: var(--eb-white); }
+.v6-table-wrap { position: relative; overflow-x: auto; border: 1px solid var(--eb-line); border-radius: var(--eb-radius); background: var(--eb-white); }
 .v6-table { width: 100%; min-width: 820px; border-collapse: collapse; }
 .v6-table th, .v6-table td { padding: 14px 12px; border-bottom: 1px solid var(--eb-line); text-align: left; vertical-align: middle; }
 .v6-table th { color: var(--eb-muted); font-size: 11px; font-weight: 700; text-transform: uppercase; }

@@ -20,7 +20,7 @@
                 <a href="{{ route('register', $returnTo ? ['return_to' => $returnTo] : []) }}">Partnerregisztráció</a>
             </nav>
             <div class="auth-v6-heading">
-                <span class="v6-eyebrow">PARTNERFÓKÓK</span>
+                <span class="v6-eyebrow">PARTNERFIÓK</span>
                 <h2>Üdv újra itt.</h2>
                 <p>Lépj be a rendeléseidhez és a személyre szabott árakhoz.</p>
             </div>

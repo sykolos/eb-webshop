@@ -1,6 +1,6 @@
 <aside class="account-v6-sidebar">
     <div class="account-v6-profile">
-        <span class="v6-eyebrow">PARTNERFÓKÓK</span>
+        <span class="v6-eyebrow">PARTNERFIÓK</span>
         <h2>{{ auth()->user()->name }}</h2>
         <p>{{ auth()->user()->email }}</p>
         @if(auth()->user()->hasVerifiedEmail())

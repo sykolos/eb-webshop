@@ -9,6 +9,16 @@ window.ElectroBusinessV6 = true;
 Alpine.start();
 
 document.addEventListener('DOMContentLoaded', () => {
+    const galleryMain = document.querySelector('[data-product-gallery-main]');
+    document.querySelectorAll('[data-product-gallery-thumb]').forEach((thumb) => {
+        thumb.addEventListener('click', () => {
+            if (!galleryMain) return;
+            galleryMain.src = thumb.dataset.productGalleryThumb;
+            document.querySelectorAll('[data-product-gallery-thumb]').forEach((item) => item.removeAttribute('aria-current'));
+            thumb.setAttribute('aria-current', 'true');
+        });
+    });
+
     const nav = document.querySelector('[data-home-nav]');
     const menuButton = document.querySelector('[data-home-menu-toggle]');
     const searchInput = document.querySelector('[data-home-search-input]');

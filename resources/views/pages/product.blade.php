@@ -8,7 +8,7 @@
     $productUrl = $product->slug ? route('product.slug', $product->slug) : route('product', $product->id);
     $publicImages = $product->media->where('kind', 'image')->where('is_public', true);
     $documents = $product->media->where('kind', 'document');
-    $imagePath = $product->image;
+    $imagePath = $product->image ?: $publicImages->first()?->path;
     $imageUrl = ($imagePath && \Illuminate\Support\Facades\Storage::disk('public')->exists($imagePath))
         ? \Illuminate\Support\Facades\Storage::disk('public')->url($imagePath)
         : asset('img/landscape-placeholder.svg');
@@ -23,17 +23,23 @@
             <span aria-hidden="true">/</span><span aria-current="page">{{ $product->title }}</span>
         </nav>
 
+        @if(session('success'))
+            <div class="shop-v6-alert" role="status">{{ session('success') }}</div>
+        @endif
         @if(session()->has('addedtocart'))
             <div class="shop-v6-alert" role="status">{{ session()->get('addedtocart') }}</div>
         @endif
 
         <article class="product-v6-detail">
             <div class="product-v6-gallery">
-                <div class="product-v6-gallery__main"><img src="{{ $imageUrl }}" alt="{{ $product->title }}" loading="eager"></div>
-                @if($publicImages->count() > 0)
+                <div class="product-v6-gallery__main"><img src="{{ $imageUrl }}" alt="{{ $product->title }}" loading="eager" data-product-gallery-main></div>
+                @if($publicImages->count() > 1)
                     <div class="product-v6-gallery__thumbs" aria-label="Termékképek">
                         @foreach($publicImages as $media)
-                            <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($media->path) }}" alt="{{ $media->title ?: $product->title }}" loading="lazy">
+                            @php($mediaUrl = \Illuminate\Support\Facades\Storage::disk('public')->url($media->path))
+                            <button type="button" data-product-gallery-thumb="{{ $mediaUrl }}" aria-label="{{ $loop->iteration }}. kép megjelenítése" @if($mediaUrl === $imageUrl) aria-current="true" @endif>
+                                <img src="{{ $mediaUrl }}" alt="" loading="lazy">
+                            </button>
                         @endforeach
                     </div>
                 @endif

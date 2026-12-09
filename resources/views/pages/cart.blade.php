@@ -20,7 +20,7 @@
                                 <td data-label="Termék">
                                     @if ($product)
                                         <a href="{{ route('product', $product->id) }}" class="cart-v6-product">
-                                            <img src="{{ $product->image ? \Illuminate\Support\Facades\Storage::disk('public')->url($product->image) : asset('img/landscape-placeholder.svg') }}" alt="{{ $product->title }}" width="72" height="54">
+                                            <img src="{{ $product->image && \Illuminate\Support\Facades\Storage::disk('public')->exists($product->image) ? \Illuminate\Support\Facades\Storage::disk('public')->url($product->image) : asset('img/landscape-placeholder.svg') }}" alt="{{ $product->title }}" width="72" height="54">
                                             <span><strong>{{ $product->title }}</strong><small>Cikkszám: {{ $product->serial_number }}</small></span>
                                         </a>
                                     @else<span>Ismeretlen termék</span>@endif

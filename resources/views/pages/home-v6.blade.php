@@ -14,7 +14,7 @@
             <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($hero->desktop_path) }}" alt="{{ $hero->alt_text }}" width="1600" height="500">
         </picture>
     @else
-        <img class="home-v6-hero__image" src="{{ asset('img/electrobusiness-hero.png') }}" alt="Villamossági termékek szakembereknek" width="1672" height="941">
+        <img class="home-v6-hero__image" src="{{ asset('img/electrobusiness-hero.webp') }}" alt="Villamossági termékek szakembereknek" width="1672" height="941">
     @endif
     <div class="home-v6-hero__veil"></div>
     <div class="v6-container home-v6-hero__inner">

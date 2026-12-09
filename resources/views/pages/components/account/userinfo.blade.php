@@ -13,7 +13,7 @@
             <div class="col-lg-9 col-md-8">
                 <div class="account-v6-panel">
                     <div class="d-flex justify-content-between align-items-center mb-4 pt-3">
-                        <h2 class="section-header m-0">Felhasználó adatok</h2>                        
+                        <h1 class="section-header m-0">Felhasználói adatok</h1>
                     </div>
 
                     <div class="row gy-4">
