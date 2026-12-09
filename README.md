@@ -13,6 +13,8 @@ Projektbeli skill: [electrobusiness-development](.agents/skills/electrobusiness-
 
 A ZIP-alapú új felület és a bővített igénylista megvalósítását a [fejlesztési checklist](docs/FEJLESZTESI-CHECKLIST.md) követi. Minden nagyobb pont önálló commit- és staging-kiadási feltételeket, ellenőrzést és folytatási naplót tartalmaz. Háttér: [átépítési terv](docs/ATEPITESI-TERV.md); jelenlegi telepítés: [DEPLOYMENT.md](DEPLOYMENT.md).
 
+A [projektátadás](docs/PROJEKT-ATADAS.md) összefoglalja a kiindulást, a megvalósítást és a nyitott átvételi pontokat. A [staging útmutató](docs/STAGING-RUNBOOK.md) a Git pushtól a tesztoldali ellenőrzésig vezeti végig a kiadást.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:

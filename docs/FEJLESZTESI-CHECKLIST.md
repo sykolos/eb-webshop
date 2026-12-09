@@ -1,19 +1,19 @@
 # Electrobusiness fejlesztési checklist
 
-Frissítve: 2026-10-22. Ez a megvalósítás és a folytatás elsődleges, Gitben verziózandó munkalistája.
-Háttér és indoklás: [Átépítési terv](ATEPITESI-TERV.md). Eltérés esetén a frissebb felhasználói döntés és ez a checklist irányadó.
+Frissítve: 2026-12-09. Ez a megvalósítás és a folytatás elsődleges, Gitben verziózandó munkalistája.
+Háttér és indoklás: [Átépítési terv](ATEPITESI-TERV.md). Az elkészült munka áttekintése a [projektátadásban](PROJEKT-ATADAS.md), a tesztkiadás menete a [staging útmutatóban](STAGING-RUNBOOK.md) található. Eltérés esetén a frissebb felhasználói döntés és ez a checklist irányadó.
 
 ## Aktuális állapot és folytatás
 
 | Mező | Aktuális érték |
 | --- | --- |
 | Aktív mérföldkő | M23: Közös v6 publikus layout és webshop UI, STAGINGEN |
-| Következő fejlesztési feladat | M23.K5 staging vizuális ellenőrzés 390/768/1440 px-en, bejelentkezett partner/admin képernyőkkel; utána M22 tartalom- és partneri QA lezárása |
-| Alkalmazásfejlesztés ebből a checklistből | M01-M20 stagingen ellenőrzött; M21 frontend-kivezetés, natív kosár/kereső/navigáció, security headerek, health endpointok, integritás- és kapacitásjelentés, valamint átadási dokumentáció elkészült; külön chat nem része a rendszernek |
+| Következő fejlesztési feladat | IG-001–IG-003 staging kiadása és átvétele a Git-felhatalmazás szerint, majd M23.K5 bejelentkezett vizuális ellenőrzés és M22 tartalom- és partneri QA |
+| Alkalmazásfejlesztés ebből a checklistből | M01-M21 stagingen ellenőrzött; M22 és M23 stagingen, a teljes átvételi kör nyitott |
 | Utolsó igazolt staging kiadás | `194e73f32353432d631228d7fee4458bc748580d`, GitHub Actions [run 40486009805](https://github.com/sykolos/eb-webshop/actions/runs/40486009805): egyetlen adminpanel gomb és látható kijelentkezés, verify/deploy sikeres |
 | Aktuális munkaág a felméréskor | codex/m01-staging-foundation |
 | Meglévő workflow | D14 szerint működik: develop push -> verify -> deploy a meglévő hat SSH/path titokkal; nincs új kapcsoló vagy environment kapu |
-| Dokumentált staging cél | https://ebtest.dekor26.hu; szerveroldali állapot M01-ben ellenőrizendő |
+| Dokumentált staging cél | https://ebtest.dekor26.hu; 2026-12-09: `/health/live` és `/health/ready` HTTP 200 |
 | Függő üzleti döntések | D04 konkrét munkakörök, D08 végleges tartalmak, D11 szolgáltató; D12 későbbre halasztva |
 | Mostani változtatás | M22 v6 főoldal Laravel/Blade + v6 CSS + natív JS/Alpine alapon; a publikus storage média a hibás Apache symlink helyett Laravel `/media/{path}` útvonalon működik. M23-ban ugyanez a keret került a webshop, termék, keresés, kosár, checkout, siker-, kapcsolat-, információs-, auth- és partnerfiók layoutokra; az admin saját meglévő adminstruktúráján marad. A webshop két megjelenítési módja kártyás és lista nézet, a régi „Gyorsrendelés” felirat kivezetve. A meglévő ár-, elérhetőség-, mennyiség-, jogosultság- és kosárlogika változatlan marad; a kosár hozzáadás után előnézeti panellel, az ajánlatok kiemelt blokkban jelennek meg. A staging smoke-ellenőrzés rövid átállási hibára újrapróbál. |
 
@@ -169,11 +169,21 @@ A vásárlás backendben rögzített üzleti esemény és a külső viselkedési
 | M16 | Emailközpont és hírlevél | STAGINGEN ELLENŐRZÖTT |
 | M17 | Kosárelhagyás és időzített automatizmusok | STAGINGEN ELLENŐRZÖTT |
 | M18 | Ticket és belső üzenőfal | STAGINGEN ELLENŐRZÖTT |
-| M19 | Termékelérhetőségi státuszok | TERVEZETT |
-| M20 | Aktuális akciók és partneri ajánlatok megjelenítése | TERVEZETT |
-| M21 | Teljes átállás, teljesítmény és üzemeltetési átadás | TERVEZETT |
+| M19 | Termékelérhetőségi státuszok | STAGINGEN ELLENŐRZÖTT |
+| M20 | Aktuális akciók és partneri ajánlatok megjelenítése | STAGINGEN ELLENŐRZÖTT |
+| M21 | Teljes átállás, teljesítmény és üzemeltetési átadás | STAGINGEN ELLENŐRZÖTT; éles adatpróba és üzemeltetési döntések külön nyitottak |
 | M22 | V6 főoldal: vizuális és működési teljes egyezés | STAGINGEN; funkcionális v6 átültetés és vendég/admin responsive QA megtörtént, végleges tartalom és partneri átvétel nyitott |
-| M23 | Közös v6 publikus layout és webshop UI | FOLYAMATBAN; közös layout, katalógus, termékkártya és kosár helyi ellenőrzés alatt |
+| M23 | Közös v6 publikus layout és webshop UI | STAGINGEN; M23.06 és M23.K5 vizuális és bejelentkezett QA nyitott |
+
+## Új igények
+
+Új kéréshez adj stabil `IG-001`, `IG-002` stb. azonosítót, vagy hivatkozz meglévő feladatra, ha annak folytatása. Rögzítsd a kérést, az elvárt eredményt és az érintett döntést vagy mérföldkövet. Pontosításra váró javaslatot a felhasználó döntése után ütemezz fejlesztésre.
+
+| Azonosító | Kérés és példa | Elfogadási feltétel | Kapcsolat / függőség | Állapot |
+| --- | --- | --- | --- | --- |
+| IG-001 | Admin közvetlenül vehessen fel partnert a Létrehozás fülön | Adminjogosultság, aktív partner és számlázási rekord, ismételt email elutasítása, meglévő jelszó-visszaállítás használható. A publikus partnerkérelmek folyamata megmarad. | M10, M12, D03, D04 | HELYBEN ELLENŐRZÖTT |
+| IG-002 | A webshop oldalszámai egymás mellett jelenjenek meg | Kártyás és lista nézetben, valamint keresésnél a lapozó vízszintes és kisebb szélességen törhet, a keresés és a nézet megmarad oldalváltáskor. | M23.02, M23.07, M23.K5 | HELYBEN ELLENŐRZÖTT |
+| IG-003 | Kapcsolatoldalon névvel ellátott telefonok és külön számlázási szám | Három megadott név–szám pár, külön számlázási leírás és kattintható számok, látható telephelycím. Új címhez pontosítás kell. | M14, D08 | TELEFONOK HELYBEN ELLENŐRIZVE, CÍMPONTOSÍTÁS NYITOTT |
 
 ## M00. Összevetés és folytatható munkalista
 
@@ -821,7 +831,7 @@ Kiadási rekord: commit = `780a9a7c5195249885073f2bb92f47726645cbb2`; workflow =
 
 ## M21. Teljes átállás, teljesítmény és üzemeltetési átadás
 
-Állapot: KIADÁSRA KÉSZ. Függőség: M01-M20; a staging QA, az éles adatpróba és az éles deploy külön kapu, ezek közül az éles lépések D14 alapján nem indulnak automatikusan.
+Állapot: STAGINGEN ELLENŐRZÖTT. Függőség: M01-M20. Az éles adatpróba és az éles deploy külön kiadási kapu.
 Forrás: Z: összes élesítendő nézet; L: teljesítmény, biztonság, SLA, karbantartás, tárhely.
 Stagingen bemutatható eredmény: A teljes új rendszer stagingen végigtesztelt, dokumentáltan élesítésre előkészített.
 
@@ -890,7 +900,7 @@ Stagingen bemutatható eredmény: a Laravel főoldal szerkezete, tartalma, kárt
 
 ## M23. Közös v6 publikus layout és webshop UI
 
-Állapot: FOLYAMATBAN. Függőség: M22 publikus v6 keret; üzleti ár-, készletállapot-, mennyiség- és kosárszabályok változatlanul megőrzendők.
+Állapot: STAGINGEN, M23.K5 átvétel nyitott. Függőség: M22 publikus v6 keret; üzleti ár-, készletállapot-, mennyiség- és kosárszabályok változatlanul megőrzendők.
 Stagingen bemutatható eredmény: a publikus webshop, termék, keresés, kosár és checkout ugyanazt a főoldali v6 fejlécet, navigációt, keresőt és láblécet használja, a katalógus pedig az új v6 termékkártya- és rácsrendszerrel működik.
 
 - [x] M23.01 Közös `public-v6` layout létrehozva; a főoldal, webshop, termék, keresés, kosár, belépés, regisztráció és checkout ugyanarra a publikus fejléc/lábléc/asset alapra állítva.
@@ -909,7 +919,7 @@ Stagingen bemutatható eredmény: a publikus webshop, termék, keresés, kosár 
 - [x] M23.K3 Csak a közös publikus layout, webshop/termék/kosár, auth, kapcsolat/információs nézetek, v6 assetek, célteszt és checklist kerül a kiadásba.
 - [x] M23.K4 Kódcommitok `afd0a39`, `dd10153`, `69ff777` és `4a6e1ec`; a közös oldalhéj/listanézet kiadás `develop` ágra került, a meglévő staging workflow `39767636383` verify/deploy eredménye sikeres.
 - [ ] M23.K5 A kiadott SHA stagingen 390/768/1440 px nézetben, vendég és partneri útvonalon ellenőrzött; nincs blokkoló vizuális vagy működési hiba.
-- [x] M23.K6 A checklist aktuális állapota, tényleges SHA, workflow, staging HTTP/HTML bizonyíték és következő M23.05 feladat rögzítve; screenshotos vizuális QA külön M23.K5 alatt nyitva maradt.
+- [x] M23.K6 A checklist aktuális állapota, tényleges SHA, workflow és staging HTTP/HTML bizonyíték rögzítve; a következő konkrét feladat az M23.06/M23.K5 vizuális és bejelentkezett QA.
 
 ## Oldalak és vizuális elfogadás nyilvántartása
 
@@ -1474,3 +1484,18 @@ Kiadási bejegyzéshez szükséges részletek:
 - Az admin felhasználónál a utility sávból kikerült a második Adminpanel link. A fejlécben egyetlen kiemelt Adminpanel gomb maradt, közvetlen `/adminpanel` célcímmel.
 - Bejelentkezett partner és admin számára látható, CSRF-védett POST-os Kijelentkezés gomb került a v6 fejlécbe. Vendég oldalon egyik auth műveleti gomb sem jelenik meg.
 - Ellenőrzés: Blade cache, Vite build és diff-check sikeres; vendég staging `/` és `/login` 200, adminpanel/kijelentkezés marker nem kerül a vendég HTML-be. A [40486009805](https://github.com/sykolos/eb-webshop/actions/runs/40486009805) verify/deploy sikeres.
+
+### 2026-12-09: Projektátadás, staging útmutató és új igények
+
+- Elkészült a projekt összefoglalója, az agentek Git/staging útmutatója és az új igények helye. A mérföldkőjegyzék az M19–M21 és M23 korábbi, naplózott kiadásaihoz igazítva.
+- A staging `/health/live` és `/health/ready` HTTP 200. Ez a teszt az aznapi elérhetőséget igazolta. A kiadási SHA forrása a korábbi Actions kiadási rekord.
+- A GitHub távoli `develop` ága olvasható HTTPS-en, a SHA egyezik a naplózott kiadással. Ennek a checkoutnak az SSH-beállítása hiányzó helyi kulcsfájlra mutat, az SSH hostkulcs-ellenőrzés is hibát adott. Az írási hozzáférést nem próbáltam ki. A dokumentáció helyi munkafában készült, commit és új kiadás nélkül.
+- Következő: M23.06/M23.K5 vizuális és bejelentkezett staging QA, majd M22.14/M22.17 tartalomátadás és partneri átvétel, az új igények a felhasználó sorrendje szerint.
+
+### 2026-12-09: Kézi partnerfelvétel, lapozó és kapcsolati telefonszámok
+
+- IG-001: a Felhasználók és Partnerkérelmek mellé Létrehozás fül került. Az admin szerveroldali validációval, tranzakcióval és auditnaplóval hoz létre aktív partnerfiókot és számlázási rekordot. A partner az adatlapról indítható meglévő jelszó-visszaállítási folyamattal állít be jelszót.
+- IG-002: a közös lapozólista V6 CSS-ben vízszintes, tördelhető elrendezést kapott. A webshop lista nézetének szűrője most a tényleges AJAX útvonalon adja tovább a keresést és kategóriát, oldalváltáskor is.
+- IG-003: a Kapcsolat oldalon a három kért név–szám pár és külön számlázási hívószám szerepel. A megadott telephelycím továbbra is 2600 Vác, Zrínyi Miklós utca 42/b. Eltérő vagy új címhez pontos címadat szükséges.
+- Helyi ellenőrzés: PHP 8.2.31 alatt 122 PHPUnit teszt és 567 assertion sikeres. A két deploy-csomagteszt a teljes kör helyi próbáján a várt Git Bash hiánya miatt nem igazolt, a sikeres újrafuttatásból kimaradt. A Vite build, PHP lint, Blade cache, route-list és diff-check sikeres. Edge-ben 390/768/1440 px-en ellenőrizve a kártyás és lista lapozó, valamint a négy hívható szám. Mindkét webshopnézetben megmaradt a keresés a második oldalon. A bejelentkezett admin böngészőből sikeresen létrehozott egy partnert az izolált tesztadatbázisban.
+- Migráció és új környezeti változó nincs. A három kérés kódja a helyi munkafában készült, commit és staging kiadás nélkül. Következő ellenőrzés a tesztkiadás után az admin partnerfelvétel, a lapozó és a kapcsolati oldal staging próbája.

@@ -14,7 +14,7 @@ Resolve the repository containing this skill, not a hardcoded checkout path. Pat
 1. Read `AGENTS.md`, Git status/current branch, and the current-state table, decision log, and latest continuation entry in [the checklist](../../../docs/FEJLESZTESI-CHECKLIST.md).
 2. Read the requested milestone, its dependencies, and its K1-K6 release gates. For a generic continuation, select the earliest unfinished, unblocked milestone, or resume the one already in progress. Do not restart completed work or treat unchecked commit/deploy gates as unfinished implementation.
 3. Read only the relevant application code and tests. Consult [the background plan](../../../docs/ATEPITESI-TERV.md) for rationale; the checklist contains the current scope and supersedes old assumptions there.
-4. For visual or prototype behavior work, locate the ZIP and extracted reference through the checklist's reference section. Read the relevant files in its source map. For release work, read [DEPLOYMENT.md](../../../DEPLOYMENT.md), `.github/workflows/deploy.yml`, and the affected `scripts/deploy/` files.
+4. For visual or prototype behavior work, locate the ZIP and extracted reference through the checklist's reference section. Read the relevant files in its source map. For release work, use the [staging runbook](../../../docs/STAGING-RUNBOOK.md) and read [DEPLOYMENT.md](../../../DEPLOYMENT.md), `.github/workflows/deploy.yml`, and the affected `scripts/deploy/` files.
 
 The user's latest instructions take precedence over previous project decisions. Record changed decisions and update affected tasks, dependencies, and acceptance criteria together. Do not silently convert a proposal into an accepted decision.
 

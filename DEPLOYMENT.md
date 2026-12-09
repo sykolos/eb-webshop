@@ -2,10 +2,13 @@
 
 ## Current release policy (D14)
 
+For the day-to-day Git and Actions procedure, see the [staging runbook](docs/STAGING-RUNBOOK.md).
+
 The user chose to keep the already working deployment connection and server
 configuration. A develop push deploys to https://ebtest.dekor26.hu after the
-verify job succeeds. This includes documentation-only pushes. Feature branches
-and pull requests run verification only. Production is not a deployment target.
+verify job succeeds. This includes documentation-only pushes. Pushes to
+`codex/**` and pull requests targeting `develop` run verification only.
+Production is not a deployment target.
 
 There is no STAGING_DEPLOY_ENABLED switch, GitHub staging environment approval,
 configuration-audit workflow, or requirement for new staging secrets.
@@ -104,8 +107,9 @@ They are not a database/media backup, and no automatic retention deletion runs.
 
 After a failure, stop further deploys and inspect the private preflight.log or
 application log. Do not print credentials, environment files or customer data.
-Preflight failure leaves the current code untouched. Failure after maintenance
-starts keeps the application down for diagnosis; do not blindly rerun migrations.
+Preflight failure leaves the current code untouched. After maintenance starts,
+the failure handler attempts to bring the current release online and clears the
+maintenance marker. Inspect the active code and schema before retrying migrations.
 
 For a manual restore, acquire the same .deploy.lock and verify the chosen
 snapshot's checksums and compatibility with the current database schema.
