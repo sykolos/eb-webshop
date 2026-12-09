@@ -59,6 +59,12 @@ class M14HeroContentTest extends TestCase
             $this->get(route($route))->assertOk()->assertSee('Electro Business');
         }
 
+        $this->get(route('contact'))->assertOk()->assertSeeInOrder([
+            'Szuchánszki Benett', 'tel:+36303508644',
+            'Gimesi Patrik', 'tel:+36202923769',
+            'Frick Dániel', 'tel:+36204182904',
+            'Számlázási kérdéssel', 'tel:+36204800208',
+        ]);
         $this->get(route('info', ['slug' => 'szallitas']))->assertOk()->assertSee('Szállítás és fizetés');
         $this->get(route('info', ['slug' => 'katalogus']))->assertOk()->assertSee('katalógus jelenleg nincs feltöltve');
     }
