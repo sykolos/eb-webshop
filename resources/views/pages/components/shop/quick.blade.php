@@ -38,10 +38,8 @@ const updateListCardPrice = (card) => {
 const loadQuickProducts = async (url = "{{ route('shop.quick.products') }}") => {
     quickSpinner?.removeAttribute('hidden');
     const endpoint = new URL(url, window.location.origin);
-    if (endpoint.pathname.endsWith('/quick/products')) {
-        endpoint.searchParams.set('search', quickSearch?.value || '');
-        endpoint.searchParams.set('category', quickCategory?.value || '');
-    }
+    endpoint.searchParams.set('search', quickSearch?.value || '');
+    endpoint.searchParams.set('category', quickCategory?.value || '');
     try {
         const response = await fetch(endpoint, {headers: {Accept: 'application/json'}});
         if (!response.ok) throw new Error();
