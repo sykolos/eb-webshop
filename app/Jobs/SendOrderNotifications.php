@@ -72,6 +72,13 @@ class SendOrderNotifications implements ShouldQueue
                 'status' => 'failed',
                 'last_error' => mb_substr($exception->getMessage(), 0, 2000),
             ]);
+            \Illuminate\Support\Facades\Log::error('Order notification failed.', [
+                'order_id' => $order->id,
+                'type' => $type,
+                'attempts' => $delivery->attempts,
+                'exception' => $exception::class,
+                'message' => mb_substr($exception->getMessage(), 0, 500),
+            ]);
             throw $exception;
         }
     }

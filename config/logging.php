@@ -67,6 +67,14 @@ return [
             'days' => env('LOG_DAILY_DAYS', 14),
         ],
 
+        // Slow requests, slow queries and high query counts, kept apart from errors.
+        'performance' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/performance.log'),
+            'level' => 'debug',
+            'days' => env('LOG_DAILY_DAYS', 14),
+        ],
+
         'slack' => [
             'driver' => 'slack',
             'url' => env('LOG_SLACK_WEBHOOK_URL'),

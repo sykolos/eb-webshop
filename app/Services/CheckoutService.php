@@ -83,6 +83,15 @@ class CheckoutService
                     $order->items()->create($line);
                 }
 
+                \Illuminate\Support\Facades\Log::info('Order placed.', [
+                    'order_id' => $order->id,
+                    'order_number' => $order->order_number,
+                    'user_id' => $user->id,
+                    'items' => count($lines),
+                    'net_total' => $subtotal,
+                    'gross_total' => $gross,
+                ]);
+
                 // Preserve wasRecentlyCreated so the controller can clear the
                 // cart and dispatch notifications only for a new order.
                 return $order->load('items');

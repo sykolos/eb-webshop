@@ -133,3 +133,10 @@ it does not establish that these checks passed. Do not claim otherwise.
 For HTTP 500, inspect /home/dekorhu/ebtest/myapp/storage/logs/laravel.log or the
 daily Laravel log, then the cPanel PHP error log and document root. Keep debug
 output off on public pages; review logs privately before sharing any excerpt.
+
+## Naplók hibakereséshez
+
+- `storage/logs/laravel-YYYY-MM-DD.log`: hibák teljes stack trace-szel, minden sorban `request_id`, `method`, `path`, belépett felhasználónál `user_id`. A böngésző a válasz `X-Request-Id` fejlécében kapja ugyanezt az azonosítót, így egy hibás oldal naplósora visszakereshető.
+- Ugyanitt: `Order placed.` (rendelés, tételszám, összeg), `Mail sent.` és staging alatt `Staging mail redirected.` / `Staging mail dropped` (maszkolt címzettel), `Order notification failed.`, `Queued job failed.`, `Login failed.` / `Login refused` (maszkolt email, IP), valamint `Audit event recorded.` minden admin módosításnál.
+- `storage/logs/performance-YYYY-MM-DD.log`: lassú kérések (`LOG_SLOW_REQUEST_MS`, alapból 1500), lassú lekérdezések SQL-szövege paraméterek nélkül (`LOG_SLOW_QUERY_MS`, alapból 300) és sok lekérdezést futtató kérések (`LOG_QUERY_COUNT_WARNING`, alapból 120).
+- A naplóba jelszó, token, kérésadat és teljes email-cím nem kerül. Megőrzés: `LOG_DAILY_DAYS` (alapból 14 nap).

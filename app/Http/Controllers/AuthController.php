@@ -114,6 +114,10 @@ class AuthController extends Controller
 
             $user = $request->user();
             if (($user->account_status ?: 'active') !== 'active') {
+                \Illuminate\Support\Facades\Log::notice('Login refused: account not active.', [
+                    'user_id' => $user->id,
+                    'account_status' => $user->account_status,
+                ]);
                 Auth::logout();
                 return back()->withInput($request->only('email', 'remember'))->withErrors([
                     'email' => match ($user->account_status) {
@@ -143,6 +147,10 @@ class AuthController extends Controller
 
             return redirect()->intended('/');
         }
+        \Illuminate\Support\Facades\Log::notice('Login failed.', [
+            'email' => \App\Support\LogMask::email($details['email'] ?? null),
+            'ip' => $request->ip(),
+        ]);
         return back()->withErrors([
             'email'=>'Érvénytelen belépési adatok'
         ]);

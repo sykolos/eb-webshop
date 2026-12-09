@@ -230,9 +230,6 @@ class AdminController extends Controller
 
     public function recommendedUpdate(Request $request)
     {
-        \Log::info('--- Kiemelt termékek mentés indul ---');
-        \Log::info('products raw:', $request->all());
-
         $incomingIds = collect($request->input('products', []))
             ->filter(fn($id) => $id !== '__empty__')
             ->map(fn($id) => (int) $id)
@@ -240,17 +237,11 @@ class AdminController extends Controller
             ->values()
             ->toArray();
 
-        \Log::info('products integer IDs:', $incomingIds);
-
         $currentIds = RecommendedProduct::pluck('product_id')
             ->map(fn($id) => (int) $id)
             ->toArray();
 
-        \Log::info('jelenlegi recommended DB-ben:', $currentIds);
-
         $idsToDelete = array_diff($currentIds, $incomingIds);
-
-        \Log::info('Törlendő ID-k:', $idsToDelete);
 
         if (!empty($idsToDelete)) {
             RecommendedProduct::whereIn('product_id', $idsToDelete)->delete();
@@ -262,6 +253,11 @@ class AdminController extends Controller
                 ['sort_order' => $sortOrder]
             );
         }
+
+        app(\App\Services\AuditLogger::class)->record('recommended.updated', null, [
+            'product_ids' => $incomingIds,
+            'removed_ids' => array_values($idsToDelete),
+        ], $request);
 
         return redirect()->back()->with('success', 'Kiemelt termékek frissítve!');
     }

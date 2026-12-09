@@ -3,7 +3,6 @@
 namespace App\Exceptions;
 
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
-use Illuminate\Support\Facades\Log;
 use Throwable;
 
 class Handler extends ExceptionHandler
@@ -35,15 +34,37 @@ class Handler extends ExceptionHandler
      */
     public function register()
     {
-        $this->reportable(function (Throwable $e) {
-            $request = app()->bound('request') ? request() : null;
-            Log::error('Unhandled application exception.', [
-                'exception' => $e::class,
-                'message' => $e->getMessage(),
-                'request_id' => $request?->attributes->get('request_id'),
-                'route' => $request?->route()?->getName(),
-            ]);
-        });
+        //
     }
-    
+
+    /**
+     * Context attached to every reported exception (the trace is logged by Laravel itself).
+     * Never includes request input, so passwords and tokens cannot leak.
+     */
+    protected function context()
+    {
+        $context = [];
+
+        try {
+            $context = array_filter(parent::context(), fn ($value) => $value !== null);
+            $request = app()->bound('request') ? request() : null;
+            if ($request && !app()->runningInConsole()) {
+                $context += array_filter([
+                    'request_id' => $request->attributes->get('request_id'),
+                    'route' => $request->route()?->getName(),
+                    'method' => $request->method(),
+                    'path' => '/'.ltrim($request->path(), '/'),
+                    'referer_path' => parse_url((string) $request->headers->get('referer'), PHP_URL_PATH) ?: null,
+                ]);
+            }
+            if (app()->runningInConsole()) {
+                $context['command'] = implode(' ', array_slice($_SERVER['argv'] ?? [], 0, 3));
+            }
+        } catch (Throwable) {
+            // Reporting must never fail because of missing context.
+        }
+
+        return $context;
+    }
+
 }
