@@ -5,6 +5,7 @@
 @section('intro')<p>Partnerenként elkülönített ügyfélszolgálati, rendelési és fejlesztői kommunikáció.</p>@endsection
 
 @section('content')
+@if($errors->any())<div class="v6-form-error" role="alert">@foreach($errors->all() as $error)<div>{{ $error }}</div>@endforeach</div>@endif
 <div class="v6-section">
     <div class="v6-notice">A belső megjegyzések és mellékletek csak adminisztrátoroknak láthatók. A partneroldali kommunikáció külön jogosultság- és ticket-azonosítás után érhető el.</div>
     @if(session('success'))<div class="v6-toast">{{ session('success') }}</div>@endif

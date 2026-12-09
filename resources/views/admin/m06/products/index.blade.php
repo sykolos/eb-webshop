@@ -5,6 +5,7 @@
 @section('intro', 'Publikálás, elérhetőség, kategória és csomagolás egy helyen.')
 
 @section('content')
+@if($errors->any())<div class="v6-form-error" role="alert">@foreach($errors->all() as $error)<div>{{ $error }}</div>@endforeach</div>@endif
 <div class="v6-section">
     <div class="v6-section__header">
         <div>

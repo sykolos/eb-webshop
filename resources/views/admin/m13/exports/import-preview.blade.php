@@ -5,6 +5,7 @@
 @section('intro', 'A fájl még nem módosította az adatbázist. Az alkalmazás csak hibamentes, jóváhagyott előnézetből indulhat.')
 
 @section('content')
+@if($errors->any())<div class="v6-form-error" role="alert">@foreach($errors->all() as $error)<div>{{ $error }}</div>@endforeach</div>@endif
 <div class="v6-section">
     <div class="v6-section__header">
         <div><span class="v6-eyebrow">M13.05-M13.10</span><h2>{{ $import->original_name }}</h2><p>Munkalap: {{ $payload['sheet_name'] }} · mód: {{ $payload['mode'] === 'update' ? 'meglévő frissítése' : 'meglévő kihagyása' }}</p></div>

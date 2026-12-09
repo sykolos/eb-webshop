@@ -3,6 +3,7 @@
 @section('heading', 'Kategóriák és szűrők')
 @section('intro', 'Tetszőleges mélységű kategóriafa, örökölhető webshopos szűrőkkel.')
 @section('content')
+@if($errors->any())<div class="v6-form-error" role="alert">@foreach($errors->all() as $error)<div>{{ $error }}</div>@endforeach</div>@endif
 <div class="v6-section">
     <section class="v6-panel">
         <div class="v6-section__header"><div><span class="v6-eyebrow">Taxonómia</span><h2>Új kategória</h2><p>A ciklusvédelem a mentésnél is érvényesül.</p></div></div>

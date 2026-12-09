@@ -1,22 +1,9 @@
 <?php
 
 return [
-
-    /*
-    |--------------------------------------------------------------------------
-    | Password Reset Language Lines
-    |--------------------------------------------------------------------------
-    |
-    | The following language lines are the default lines which match reasons
-    | that are given by the password broker for a password update attempt
-    | has failed, such as for an invalid token or invalid new password.
-    |
-    */
-
-    'reset' => 'Your password has been reset!',
-    'sent' => 'We have emailed your password reset link!',
-    'throttled' => 'Please wait before retrying.',
-    'token' => 'This password reset token is invalid.',
-    'user' => "We can't find a user with that email address.",
-
+    'reset' => 'A jelszavad megváltozott.',
+    'sent' => 'Elküldtük emailben a jelszó-visszaállító linket.',
+    'throttled' => 'Kérjük, várj egy kicsit az újrapróbálkozás előtt.',
+    'token' => 'A jelszó-visszaállító link érvénytelen vagy lejárt.',
+    'user' => 'Ezzel az email-címmel nem található felhasználó.',
 ];

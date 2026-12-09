@@ -5,6 +5,7 @@
 @section('intro', ($order->user?->user_invoice?->company_name ?: $order->name).' · '.optional($order->created_at)->format('Y. m. d. H:i'))
 
 @section('content')
+@if($errors->any())<div class="v6-form-error" role="alert">@foreach($errors->all() as $error)<div>{{ $error }}</div>@endforeach</div>@endif
 <div class="v6-section">
     <div class="v6-section__header"><div><span class="v6-eyebrow">Rendelési adatlap</span><h2>{{ $order->displayNumber() }}</h2><p>{{ $order->trashed() ? 'Ez a rendelés visszaállítható törlésként van elrejtve.' : 'A dokumentumok és árak a rendeléskori pillanatképet használják.' }}</p></div><div class="v6-actions"><a class="v6-button v6-button--outline" href="{{ session('orders_filter_url', route('adminpanel.orders')) }}">Vissza a listához</a><a class="v6-button v6-button--outline" href="{{ route('adminpanel.orders.getpdf', $order->id) }}">PDF letöltése</a></div></div>
     @if(session('success'))<div class="v6-toast" role="status">{{ session('success') }}</div>@endif
