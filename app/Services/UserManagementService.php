@@ -7,7 +7,9 @@ use App\Models\User_invoce;
 use App\Models\User_shipping;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 final class UserManagementService
@@ -104,6 +106,28 @@ final class UserManagementService
             ])
             ->withCount('special_prices')
             ->findOrFail($id);
+    }
+
+    public function createPartner(array $data): User
+    {
+        return DB::transaction(function () use ($data) {
+            $partner = new User;
+            $partner->forceFill([
+                'name' => $data['name'],
+                'email' => $data['email'],
+                'password' => Hash::make(Str::random(48)),
+                'role' => 'partner',
+                'is_admin' => false,
+                'account_status' => 'active',
+            ])->save();
+
+            $invoice = $data['invoice'];
+            $invoice['address'] ??= '';
+            $partner->user_invoice()->create($invoice);
+            $this->audit->record('admin.user.created', $partner, ['role' => 'partner', 'account_status' => 'active']);
+
+            return $partner;
+        });
     }
 
     public function update(User $user, array $data, User $actor): User

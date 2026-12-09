@@ -8,8 +8,9 @@
 <div class="v6-section">
     <div class="v6-section__header">
         <div><span class="v6-eyebrow">M12</span><h2>Felhasználói törzs</h2><p>{{ $users->total() }} találat · Az inaktivitás alapja az utolsó rendelés, nem az utolsó belépés.</p></div>
-        <a class="v6-button v6-button--outline" href="{{ route('adminpanel.partner-requests') }}">Partnerkérelmek</a>
     </div>
+
+    @include('admin.m12.users.partials.navigation')
 
     @if(session('success'))<div class="v6-toast" role="status">{{ session('success') }}</div>@endif
     @if(session('warning'))<div class="v6-toast v6-toast--warning" role="status">{{ session('warning') }}</div>@endif

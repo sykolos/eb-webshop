@@ -64,8 +64,28 @@ class AdminController extends Controller
 
         return view('admin.m12.users.index', ['users' => $usersList]);
     }
-    public function user_store(){
-        //létrehozni
+    public function user_create()
+    {
+        return view('admin.m12.users.create');
+    }
+
+    public function user_store(Request $request, UserManagementService $users)
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'min:3', 'max:191'],
+            'email' => ['required', 'email', 'max:191', Rule::unique('users', 'email')],
+            'invoice.company_name' => ['required', 'string', 'max:191'],
+            'invoice.address' => ['nullable', 'string', 'max:191'],
+            'invoice.city' => ['nullable', 'string', 'max:191'],
+            'invoice.zipcode' => ['nullable', 'string', 'max:30'],
+            'invoice.country' => ['nullable', 'string', 'max:191'],
+            'invoice.vatnumber' => ['nullable', 'string', 'max:50'],
+        ]);
+
+        $partner = $users->createPartner($data);
+
+        return redirect()->route('adminpanel.users.user_view', $partner->id)
+            ->with('success', 'Az aktív partnerfiók létrejött. A partner a jelszó-visszaállító linkkel állíthatja be a jelszavát.');
     }
     public function user_view(int $id, UserManagementService $users)    {
         return view('admin.m12.users.view', ['user' => $users->find($id)]);

@@ -6,12 +6,51 @@ use App\Models\Order;
 use App\Models\User;
 use App\Models\User_invoce;
 use App\Models\User_shipping;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class M12UserManagementTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_admin_can_create_an_active_partner_without_a_registration_request(): void
+    {
+        $this->withoutVite();
+        Notification::fake();
+        $admin = User::factory()->create(['is_admin' => true, 'role' => 'administrator']);
+        $email = 'kezzel-felvett@example.test';
+        $data = [
+            'name' => 'Kézzel felvett partner',
+            'email' => $email,
+            'invoice' => ['company_name' => 'Új Partner Kft.', 'city' => 'Vác'],
+            'is_admin' => true,
+        ];
+
+        $this->actingAs($admin)->get(route('adminpanel.users'))
+            ->assertOk()->assertSee(route('adminpanel.users.create'));
+        $this->get(route('adminpanel.users.create'))->assertOk()->assertSee('Partner létrehozása');
+
+        $response = $this->post(route('adminpanel.users.user_store'), $data)
+            ->assertSessionHasNoErrors()->assertRedirect();
+        $partner = User::where('email', $email)->firstOrFail();
+        $response->assertRedirect(route('adminpanel.users.user_view', $partner->id));
+        $this->assertSame('active', $partner->account_status);
+        $this->assertSame('partner', $partner->technicalRole());
+        $this->assertFalse($partner->is_admin);
+        $this->assertSame('Új Partner Kft.', $partner->user_invoice->company_name);
+        $this->assertFalse($partner->registrationRequests()->exists());
+        $this->assertDatabaseHas('audit_logs', ['action' => 'admin.user.created', 'auditable_id' => $partner->id]);
+        $this->post(route('adminpanel.users.user_store'), $data)->assertSessionHasErrors('email');
+        Notification::assertNothingSent();
+        $this->post(route('adminpanel.users.user_password_reset', $partner->id))->assertSessionHas('success');
+        Notification::assertSentTo($partner, ResetPassword::class);
+
+        $this->flushSession();
+        $this->actingAs($partner)->get(route('adminpanel.users.create'))->assertForbidden();
+        $this->post(route('adminpanel.users.user_store'), $data)->assertForbidden();
+    }
 
     public function test_admin_user_list_supports_company_role_and_order_activity_filters(): void
     {

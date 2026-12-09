@@ -6,7 +6,8 @@
 
 @section('content')
 <div class="v6-section">
-    <div class="v6-section__header"><div><span class="v6-eyebrow">M12 jóváhagyás</span><h2>Beérkezett partnerkérelmek</h2><p>A jóváhagyás a partner fiókállapotát módosítja, a szerepkört nem változtatja meg.</p></div><a class="v6-button v6-button--outline" href="{{ route('adminpanel.users') }}">Felhasználók</a></div>
+    <div class="v6-section__header"><div><span class="v6-eyebrow">M12 jóváhagyás</span><h2>Beérkezett partnerkérelmek</h2><p>A jóváhagyás a partner fiókállapotát módosítja, a szerepkört nem változtatja meg.</p></div></div>
+    @include('admin.m12.users.partials.navigation')
     @if(session('success'))<div class="v6-toast" role="status">{{ session('success') }}</div>@endif
     @if($errors->any())<div class="v6-form-error" role="alert">{{ $errors->first() }}</div>@endif
     <form method="GET" class="v6-actions" style="margin-bottom:18px"><label>Állapot<select name="status"><option value="">Minden állapot</option>@foreach(\App\Models\PartnerRegistrationRequest::STATUSES as $status)<option value="{{ $status }}" @selected(request('status') === $status)>{{ ucfirst($status) }}</option>@endforeach</select></label><button class="v6-button v6-button--outline" type="submit">Szűrés</button></form>

@@ -261,6 +261,7 @@ Route::group(['prefix'=>'account','middleware'=>'auth'],function(){
         //users group
         Route::group(['prefix'=>'users',], function(){
             Route::get('/',[AdminController::class, 'users'])->name('adminpanel.users');
+            Route::get('/create',[AdminController::class, 'user_create'])->name('adminpanel.users.create');
             Route::post('/',[AdminController::class, 'user_store'])->name('adminpanel.users.user_store');
             Route::get('/{id}',[AdminController::class, 'user_view'])->name('adminpanel.users.user_view');
             Route::put('/{id}',[AdminController::class, 'user_update'])->name('adminpanel.users.user_update');
