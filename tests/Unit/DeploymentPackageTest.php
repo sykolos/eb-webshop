@@ -14,11 +14,11 @@ class DeploymentPackageTest extends TestCase
     {
         $this->bash = PHP_OS_FAMILY === 'Windows' ? 'C:/Program Files/Git/bin/bash.exe' : 'bash';
         $this->directory = dirname(__DIR__, 2).'/storage/framework/testing/eb-package-test-'.bin2hex(random_bytes(8));
-        foreach (['app', 'bootstrap/cache', 'config', 'database', 'lang', 'resources', 'routes', 'scripts/deploy', 'vendor', 'public/build', 'public/storage', 'public/.well-known', '.codex-inspect', 'docs'] as $path) {
+        foreach (['app', 'bootstrap/cache', 'config', 'database', 'lang', 'resources', 'routes', 'scripts/deploy', 'vendor', 'public/build', 'public/storage', 'public/media', 'public/.well-known', '.codex-inspect', 'docs'] as $path) {
             mkdir($this->directory.'/'.$path, 0777, true);
         }
         copy(dirname(__DIR__, 2).'/scripts/deploy/package.sh', $this->directory.'/scripts/deploy/package.sh');
-        foreach (['artisan', 'composer.json', 'composer.lock', 'app/example.php', 'vendor/autoload.php', 'public/index.php', 'public/.htaccess', 'public/build/manifest.json', '.env', '.env.develop', 'reference.zip', '.codex-inspect/source.txt', 'docs/plan.md', 'bootstrap/cache/config.php', 'public/hot', 'public/storage/private.jpg', 'public/.well-known/token'] as $file) {
+        foreach (['artisan', 'composer.json', 'composer.lock', 'app/example.php', 'vendor/autoload.php', 'public/index.php', 'public/.htaccess', 'public/build/manifest.json', '.env', '.env.develop', 'reference.zip', '.codex-inspect/source.txt', 'docs/plan.md', 'bootstrap/cache/config.php', 'public/hot', 'public/storage/private.jpg', 'public/media/upload.webp','public/.well-known/token'] as $file) {
             file_put_contents($this->directory.'/'.$file, 'fixture');
         }
         file_put_contents($this->directory.'/REVISION', str_repeat('a', 40));
@@ -50,6 +50,7 @@ class DeploymentPackageTest extends TestCase
         $this->assertStringContainsString('./build/manifest.json', $public);
         $this->assertStringNotContainsString('./storage', $public);
         $this->assertStringNotContainsString('./hot', $public);
+        $this->assertStringNotContainsString('./media', $public);
         $this->assertStringNotContainsString('./.well-known', $public);
         $this->runBash('cd release && sha256sum --check SHA256SUMS');
         mkdir($this->directory.'/restored');

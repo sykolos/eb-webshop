@@ -20,6 +20,8 @@ case "$1" in
   scripts/deploy/configure-path.php)
     [[ ${FAIL_CONFIGURE:-0} != 1 ]] || exit 1
     printf '%s' "$DEPLOY_PATH" > public/.laravel-path.php ;;
+  scripts/deploy/sync-media.php)
+    php "$@" ;;
   scripts/deploy/check.php)
     grep -qx 'APP_KEY=unchanged-test-key' .env
     [[ $# == 2 ]]
@@ -45,11 +47,13 @@ prepare() {
   printf 'old-public' > "$public/old.js"
   printf 'keep-media' > "$app/storage/app/public/photo.jpg"
   printf 'keep-challenge' > "$public/.well-known/token"
+  mkdir -p "$public/media"
+  printf 'keep-public-media' > "$public/media/existing.jpg"
   printf 'APP_ENV=local\nAPP_KEY=unchanged-test-key\n' > "$app/.env"
   touch "$app/artisan"
   ln -s "$app/storage/app/public" "$public/storage"
   mkdir -p "$home/release"/{app,bootstrap/cache,config,database,lang,resources,routes,scripts/deploy,vendor,public/build}
-  cp "$root/scripts/deploy/package.sh" "$home/release/scripts/deploy/"
+  cp "$root/scripts/deploy/package.sh" "$root/scripts/deploy/sync-media.php" "$home/release/scripts/deploy/"
   printf '%s' "$revision" > "$home/release/REVISION"
   printf 'new-code' > "$home/release/app/new.php"
   printf 'new-public' > "$home/release/public/index.php"
@@ -67,6 +71,7 @@ assert_untouched() {
   [[ $(cat "$app/app/old.php") == old-code ]]
   [[ $(cat "$public/old.js") == old-public ]]
   [[ $(cat "$app/storage/app/public/photo.jpg") == keep-media ]]
+  [[ $(cat "$public/media/existing.jpg") == keep-public-media ]]
   [[ ! -f "$app/storage/framework/down" ]]
   ! grep -q 'artisan down' "$TRACE_FILE"
 }
@@ -84,6 +89,10 @@ cmp "$home/original.env" "$app/.env"
 [[ $(cat "$public/index.php") == new-public && ! -e "$public/old.js" ]]
 [[ $(cat "$public/storage/photo.jpg") == keep-media ]]
 [[ $(cat "$public/.well-known/token") == keep-challenge ]]
+[[ $(cat "$public/media/photo.jpg") == keep-media ]]
+[[ $(cat "$public/media/existing.jpg") == keep-public-media ]]
+[[ $(stat -c %a "$public/media/photo.jpg") == 644 ]]
+grep -qF "'$public'" "$app/bootstrap/public-path.php"
 [[ ! -f "$app/storage/framework/down" ]]
 preflight_line=$(grep -n 'preflight.*scripts/deploy/check.php' "$TRACE_FILE" | head -1 | cut -d: -f1)
 down_line=$(grep -n 'artisan down' "$TRACE_FILE" | cut -d: -f1)
@@ -95,7 +104,7 @@ tar -xzf "$backup/app.tgz" -C "$home/restored/app"
 tar -xzf "$backup/public.tgz" -C "$home/restored/public"
 [[ $(cat "$home/restored/app/app/old.php") == old-code ]]
 [[ $(cat "$home/restored/public/old.js") == old-public ]]
-[[ ! -e "$home/restored/app/.env" && ! -e "$home/restored/app/storage" ]]
+[[ ! -e "$home/restored/app/.env" && ! -e "$home/restored/app/storage" && ! -e "$home/restored/public/media" ]]
 assert_private_cleanup
 echo 'PASS: ordered preflight, deployment, preservation and code snapshot unpacking'
 

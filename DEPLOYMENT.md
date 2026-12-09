@@ -66,6 +66,13 @@ remote.sh retains checks that need no new credentials:
 - Recover a stale maintenance marker left by an interrupted deploy before
   running the new preflight.
 - Refuse to delete a real public/storage directory; existing symlinks are supported.
+- Public uploads (product images, banners) live in PUBLIC_PATH/media, so Apache
+  serves them as static files. The deploy writes bootstrap/public-path.php, which
+  points the Laravel `public` disk there, and copies any file that still exists
+  only in storage/app/public into PUBLIC_PATH/media (never overwrites, never
+  deletes the source). PUBLIC_PATH/media is excluded from the package, the
+  public cleanup and the code snapshot. Back it up together with the database.
+  The /media/{path} Laravel route remains as a fallback for local development.
 - Use prerendered maintenance, run migrations and rebuild config/view caches.
 - If a failure occurs after maintenance starts, clear the maintenance marker and
   bring the current release back online so a failed staging deploy does not
@@ -113,7 +120,7 @@ maintenance marker. Inspect the active code and schema before retrying migration
 
 For a manual restore, acquire the same .deploy.lock and verify the chosen
 snapshot's checksums and compatibility with the current database schema.
-Restore the matching app/public code while preserving .env, storage and
+Restore the matching app/public code while preserving .env, storage, media and
 .well-known. Recreate the storage symlink and public binding, clear stale caches,
 rebuild config/views, validate the application, then bring it up and repeat HTTP
 and authenticated checks. Do not blindly run migrate:rollback.

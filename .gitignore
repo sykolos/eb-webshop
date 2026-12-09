@@ -46,3 +46,8 @@ Desktop.ini
 # Lokális adatbázismentés vagy dump fájlok
 *.sql
 *.sqlite
+
+# Deploy-generated runtime paths and host logs
+/bootstrap/public-path.php
+/public/media
+/public/error_log

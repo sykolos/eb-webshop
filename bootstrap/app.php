@@ -15,6 +15,14 @@ $app = new Illuminate\Foundation\Application(
     $_ENV['APP_BASE_PATH'] ?? dirname(__DIR__)
 );
 
+// The deployment writes the real document root here, so CLI commands (config
+// cache, media paths) resolve public_path() like the web entry point does.
+$deployedPublicPath = is_file(__DIR__.'/public-path.php') ? require __DIR__.'/public-path.php' : null;
+if (is_string($deployedPublicPath) && is_dir($deployedPublicPath)) {
+    $app->usePublicPath($deployedPublicPath);
+}
+unset($deployedPublicPath);
+
 /*
 |--------------------------------------------------------------------------
 | Bind Important Interfaces

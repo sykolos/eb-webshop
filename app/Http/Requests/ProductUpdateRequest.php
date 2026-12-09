@@ -20,7 +20,7 @@ class ProductUpdateRequest extends FormRequest
             'category_id' => ['required', 'integer', 'exists:categories,id'],
             'unit_id' => ['required', 'integer', 'exists:product_units,id'],
             'price' => ['required', 'numeric', 'min:0'],
-            'image' => ['nullable', 'image', 'mimes:jpeg,png,jpg,gif,webp,svg', 'max:4096'],
+            'image' => ['nullable', 'image', 'mimes:jpeg,png,jpg,gif,webp,svg', 'max:10240'],
             'serialnum' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
             'slug' => ['nullable', 'string', 'max:255'],

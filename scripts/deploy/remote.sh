@@ -18,7 +18,7 @@ done
 [[ $app != "$public" && $(dirname "$app") == "$(dirname "$public")" ]] || exit 1
 base=$(dirname "$app")
 incoming="$base/.deploy-incoming/$revision"
-for path in "$incoming" "$base/.deploy-backups" "$app/storage" "$app/storage/app/public" "$app/storage/framework" "$app/storage/logs"; do
+for path in "$incoming" "$base/.deploy-backups" "$app/storage" "$app/storage/app/public" "$app/storage/framework" "$app/storage/logs" "$public/media"; do
   [[ $(realpath -m "$path") == "$path" ]] || { echo 'Symlinked runtime or release path refused.' >&2; exit 1; }
 done
 [[ ! -L "$base/.deploy.lock" ]] || exit 1
@@ -98,7 +98,7 @@ mkdir "$backup"
 echo 'Creating the previous-release backup.'
 # These are code snapshots. DB/uploads require the independent backup/restore procedure.
 tar -C "$app" -czf "$backup/app.tgz" --exclude='./.env*' --exclude='./storage' --exclude='./bootstrap/cache/*.php' .
-tar -C "$public" -czf "$backup/public.tgz" --exclude='./storage' --exclude='./.well-known' .
+tar -C "$public" -czf "$backup/public.tgz" --exclude='./storage' --exclude='./media' --exclude='./.well-known' .
 (cd "$backup" && sha256sum app.tgz public.tgz > SHA256SUMS)
 
 if [[ ! -f "$app/.env" ]]; then
@@ -119,10 +119,13 @@ done
 tar -C "$app" -xzf app.tgz
 mkdir -p "$app"/storage/{app/public,framework/{cache,sessions,testing,views},logs} "$app/bootstrap/cache"
 rm -f "$app/bootstrap/cache/config.php" "$app"/bootstrap/cache/routes-*.php "$app/bootstrap/cache/events.php"
+# Public uploads live in PUBLIC_PATH/media so Apache serves them without PHP.
+printf "<?php\nreturn '%s';\n" "$public" > "$app/bootstrap/public-path.php"
 
 # Validated, fixed staging path; preserve uploads and certificate challenge files.
-find "$public" -mindepth 1 -maxdepth 1 ! -name storage ! -name .well-known ! -name index.php ! -name .htaccess ! -name .laravel-path.php -exec rm -rf -- {} +
+find "$public" -mindepth 1 -maxdepth 1 ! -name storage ! -name media ! -name .well-known ! -name index.php ! -name .htaccess ! -name .laravel-path.php -exec rm -rf -- {} +
 tar -C "$public" -xzf public.tgz
+(cd "$app" && "$php_bin" scripts/deploy/sync-media.php "$app/storage/app/public" "$public/media")
 find "$public" -type d -exec chmod 755 {} +
 find "$public" -type f -exec chmod 644 {} +
 chmod 755 "$public"

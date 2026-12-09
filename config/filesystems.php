@@ -43,7 +43,9 @@ return [
 
         'public' => [
             'driver' => 'local',
-            'root' => storage_path('app/public'),
+            // Deployed: PUBLIC_PATH/media, served by the web server as static files.
+            // Local: storage/app/public, served by the /media fallback route.
+            'root' => is_file(base_path('bootstrap/public-path.php')) ? public_path('media') : storage_path('app/public'),
             'url' => env('APP_URL').'/media',
             'visibility' => 'public',
         ],
