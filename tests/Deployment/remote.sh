@@ -54,7 +54,7 @@ prepare() {
   touch "$app/artisan"
   ln -s "$app/storage/app/public" "$public/storage"
   mkdir -p "$home/release"/{app,bootstrap/cache,config,database,lang,resources,routes,scripts/deploy,vendor,public/build}
-  cp "$root/scripts/deploy/package.sh" "$root/scripts/deploy/sync-media.php" "$home/release/scripts/deploy/"
+  cp "$root/scripts/deploy/package.sh" "$root/scripts/deploy/sync-media.php" "$root/scripts/deploy/env-overrides.sh" "$home/release/scripts/deploy/"
   printf '%s' "$revision" > "$home/release/REVISION"
   printf 'new-code' > "$home/release/app/new.php"
   printf 'new-public' > "$home/release/public/index.php"
@@ -78,7 +78,7 @@ assert_untouched() {
 }
 
 assert_private_cleanup() {
-  [[ ! -e "$incoming/env.deploy" ]]
+  [[ ! -e "$incoming/env.deploy" && ! -e "$incoming/env.overrides" ]]
   [[ -z $(find "$incoming" -maxdepth 1 -name 'preflight.*' -type d -print) ]]
 }
 
@@ -186,3 +186,79 @@ if FAIL_MIGRATION=1 deploy; then exit 1; fi
 [[ $(cat "$app/storage/app/public/photo.jpg") == keep-media ]]
 assert_private_cleanup
 echo 'PASS: failed migration restores service mode and retains the code snapshot'
+
+# Dedicated staging secrets: build validation (values must never be printed).
+overrides_tool="$root/scripts/deploy/env-overrides.sh"
+APP_URL=' https://ebtest.example.test ' QUEUE_CONNECTION=database SESSION_LIFETIME=480 \
+  MAIL_FROM_ADDRESS=noreply@example.test STAGING_MAIL_TO='' \
+  bash "$overrides_tool" build "$home/built.overrides" >"$home/build.log" 2>&1
+[[ $(cat "$home/built.overrides") == $'APP_URL=https://ebtest.example.test\nQUEUE_CONNECTION=database\nSESSION_LIFETIME=480\nMAIL_FROM_ADDRESS=noreply@example.test' ]]
+[[ $(stat -c %a "$home/built.overrides") == 600 ]]
+[[ ! -s "$home/build.log" ]]
+# shellcheck disable=SC2016 # literal ${...} must be rejected
+for bad in $'https://a.test\nAPP_KEY=stolen' 'https://a.test"' "https://a.test'" 'https://a.test/${APP_KEY}' 'https://a.test x' 'javascript:alert(1)'; do
+  if APP_URL=$bad bash "$overrides_tool" build "$home/bad.overrides" >"$home/build.log" 2>&1; then exit 1; fi
+  [[ ! -e "$home/bad.overrides" ]]
+  if grep -qF -- "$bad" "$home/build.log"; then exit 1; fi
+  grep -q 'secret APP_URL' "$home/build.log"
+done
+if SESSION_LIFETIME=abc bash "$overrides_tool" build "$home/bad.overrides" 2>/dev/null; then exit 1; fi
+if QUEUE_CONNECTION='database;rm' bash "$overrides_tool" build "$home/bad.overrides" 2>/dev/null; then exit 1; fi
+if STAGING_MAIL_TO='a@b.test,c@d.test' bash "$overrides_tool" build "$home/bad.overrides" 2>/dev/null; then exit 1; fi
+if MAIL_FROM_ADDRESS='noreply@example.test"' bash "$overrides_tool" build "$home/bad.overrides" 2>/dev/null; then exit 1; fi
+echo 'PASS: dedicated secrets are trimmed, validated and never echoed'
+
+# Overrides replace existing keys of the server .env without duplicates.
+prepare
+printf 'APP_ENV=local\nAPP_KEY=unchanged-test-key\nAPP_URL=http://old.test\nexport QUEUE_CONNECTION=sync\n  SESSION_LIFETIME = 525600\nAPP_URL=http://old-duplicate.test\nMAIL_MAILER=log' > "$app/.env"
+cp "$app/.env" "$home/original.env"
+printf 'APP_URL=https://ebtest.example.test\nQUEUE_CONNECTION=database\nSESSION_LIFETIME=480\nSTAGING_MAIL_TO=sink@example.test\n' > "$incoming/env.overrides"
+deploy
+for key in APP_URL QUEUE_CONNECTION SESSION_LIFETIME STAGING_MAIL_TO; do
+  [[ $(grep -cE "^[[:space:]]*(export[[:space:]]+)?${key}[[:space:]]*=" "$app/.env") == 1 ]]
+done
+grep -qx 'APP_URL=https://ebtest.example.test' "$app/.env"
+grep -qx 'QUEUE_CONNECTION=database' "$app/.env"
+grep -qx 'SESSION_LIFETIME=480' "$app/.env"
+grep -qx 'STAGING_MAIL_TO=sink@example.test' "$app/.env"
+grep -qx 'APP_KEY=unchanged-test-key' "$app/.env"
+grep -qx 'MAIL_MAILER=log' "$app/.env"
+[[ $(stat -c %a "$app/.env") == 600 ]]
+cmp "$home/original.env" "$(find "$base/.deploy-backups" -name env.previous -print)"
+if grep -qF 'ebtest.example.test' "$home/result.log"; then exit 1; fi
+grep -q 'Environment overrides applied for: APP_URL QUEUE_CONNECTION SESSION_LIFETIME STAGING_MAIL_TO' "$home/result.log"
+assert_private_cleanup
+echo 'PASS: dedicated secrets replace server .env keys once, previous .env kept privately'
+
+# Same values again: the server .env is not rewritten.
+cp "$app/.env" "$home/merged.env"
+prepare
+cp "$home/merged.env" "$app/.env"
+printf 'APP_URL=https://ebtest.example.test\n' > "$incoming/env.overrides"
+deploy
+cmp "$home/merged.env" "$app/.env"
+[[ -z $(find "$base/.deploy-backups" -name env.previous -print) ]]
+echo 'PASS: unchanged overrides leave the server .env alone'
+
+# First install: ENV_DEVELOP (env.deploy) is merged with the dedicated secrets.
+prepare
+rm "$app/.env" "$app/artisan"
+printf 'APP_ENV=local\nAPP_KEY=unchanged-test-key\nSESSION_LIFETIME=525600\n' > "$incoming/env.deploy"
+printf 'SESSION_LIFETIME=480\nMAIL_FROM_ADDRESS=noreply@example.test\n' > "$incoming/env.overrides"
+deploy
+[[ $(cat "$app/.env") == $'APP_ENV=local\nAPP_KEY=unchanged-test-key\nSESSION_LIFETIME=480\nMAIL_FROM_ADDRESS=noreply@example.test' ]]
+assert_private_cleanup
+echo 'PASS: first install merges ENV_DEVELOP with the dedicated secrets'
+
+# A tampered overrides file is rejected before maintenance.
+for tampered in $'APP_URL=https://a.test\nAPP_KEY=stolen\n' $'APP_URL="https://a.test"\n' $'APP_URL=https://a.test\nAPP_URL=https://b.test\n'; do
+  prepare
+  cp "$app/.env" "$home/original.env"
+  printf '%s' "$tampered" > "$incoming/env.overrides"
+  if deploy; then exit 1; fi
+  assert_untouched
+  cmp "$home/original.env" "$app/.env"
+  if grep -qF 'a.test' "$home/result.log"; then exit 1; fi
+  assert_private_cleanup
+done
+echo 'PASS: tampered or duplicated overrides are rejected before maintenance'

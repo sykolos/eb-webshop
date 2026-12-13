@@ -33,7 +33,7 @@ replacement_started=false
 cleanup() {
   code=$?
   trap - EXIT
-  rm -f -- "$incoming/env.deploy"
+  rm -f -- "$incoming/env.deploy" "$incoming/env.overrides"
   if [[ -n $candidate && $candidate == "$incoming"/preflight.* ]]; then
     rm -rf -- "$candidate"
   fi
@@ -83,6 +83,13 @@ tar -C "$candidate" -xzf app.tgz
 mkdir -p "$candidate/public" "$candidate"/storage/{app/public,framework/{cache,sessions,testing,views},logs} "$candidate/bootstrap/cache"
 tar -C "$candidate/public" -xzf public.tgz
 install -m 600 "$environment" "$candidate/.env"
+# Dedicated staging secrets (APP_URL, QUEUE_CONNECTION, ...) replace the same
+# keys of the environment; values are validated again and never printed.
+if [[ -f "$incoming/env.overrides" ]]; then
+  bash "$candidate/scripts/deploy/env-overrides.sh" apply "$environment" "$incoming/env.overrides" "$candidate/.env" || {
+    echo 'Environment overrides rejected. Live code was not changed.' >&2; exit 1;
+  }
+fi
 if ! (
   cd "$candidate" || exit 1
   DEPLOY_PATH="$candidate" PUBLIC_PATH="$candidate/public" "$php_bin" scripts/deploy/configure-path.php || exit 1
@@ -124,6 +131,12 @@ fi
 
 # Remove stale runtime code, but never environment, uploads or runtime storage.
 replacement_started=true
+if ! cmp -s "$candidate/.env" "$app/.env"; then
+  # Only the validated overrides differ; keep the previous file privately.
+  install -m 600 "$app/.env" "$backup/env.previous"
+  install -m 600 "$candidate/.env" "$app/.env"
+  echo 'Server environment updated from the dedicated staging secrets; previous copy kept in the code backup.'
+fi
 echo 'Replacing application and public files.'
 for entry in app bootstrap config database lang resources routes scripts/deploy vendor artisan composer.json composer.lock REVISION; do
   rm -rf -- "${app:?}/$entry"

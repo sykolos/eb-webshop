@@ -24,10 +24,21 @@ Use the existing repository secrets:
 | DEPLOY_PATH | /home/dekorhu/ebtest/myapp |
 | PUBLIC_PATH | /home/dekorhu/ebtest/public_html |
 | ENV_DEVELOP | Existing optional first-install environment fallback |
+| APP_URL, QUEUE_CONNECTION, SESSION_LIFETIME, MAIL_FROM_ADDRESS, STAGING_MAIL_TO | Optional dedicated overrides (see below) |
 
 The existing server .env is preserved. ENV_DEVELOP is used only when that file
-does not exist. No environment, application key, mail recipient, cookie, queue
-or database credentials are changed by this release. DEPLOY_PHP_BIN is optional;
+does not exist. Exception: the five optional dedicated secrets above. When one
+is non-empty, scripts/deploy/env-overrides.sh validates it on the runner
+(strict per-key format; no newline, quote, $, backslash or space; surrounding
+whitespace is trimmed) and remote.sh validates it again. Its key then replaces
+the same key in ENV_DEVELOP (first install) or in the existing server .env:
+the first definition is replaced in place, later duplicates are removed,
+missing keys are appended. The previous server .env is kept privately as
+env.previous in that release's .deploy-backups folder (mode 600) and the file
+is rewritten only if a value changed. Values are masked and never printed;
+the log names the keys only. An invalid value stops the deployment before
+maintenance mode. Empty secrets change nothing. No other environment value,
+application key, cookie or database credential is changed by a release. DEPLOY_PHP_BIN is optional;
 the default is php, as in the previously successful deployment.
 
 SSH uses the established password connection with StrictHostKeyChecking=no and

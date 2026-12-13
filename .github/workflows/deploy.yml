@@ -43,7 +43,8 @@ jobs:
           bash -n scripts/deploy/package.sh
           bash -n scripts/deploy/remote.sh
           bash -n tests/Deployment/remote.sh
-          shellcheck scripts/deploy/package.sh scripts/deploy/remote.sh tests/Deployment/remote.sh
+          bash -n scripts/deploy/env-overrides.sh
+          shellcheck scripts/deploy/package.sh scripts/deploy/remote.sh scripts/deploy/env-overrides.sh tests/Deployment/remote.sh
       - name: Exercise deployment filesystem and failure paths
         run: sudo bash tests/Deployment/remote.sh
       - name: Run isolated tests
@@ -100,6 +101,13 @@ jobs:
           PUBLIC_PATH: ${{ secrets.PUBLIC_PATH }}
           ENV_DEVELOP: ${{ secrets.ENV_DEVELOP }}
           SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          # Optional dedicated secrets; when set they replace the same keys of
+          # ENV_DEVELOP and of the existing server .env.
+          APP_URL: ${{ secrets.APP_URL }}
+          QUEUE_CONNECTION: ${{ secrets.QUEUE_CONNECTION }}
+          SESSION_LIFETIME: ${{ secrets.SESSION_LIFETIME }}
+          MAIL_FROM_ADDRESS: ${{ secrets.MAIL_FROM_ADDRESS }}
+          STAGING_MAIL_TO: ${{ secrets.STAGING_MAIL_TO }}
           DEPLOY_PHP_BIN: ${{ vars.DEPLOY_PHP_BIN }}
         run: |
           set -euo pipefail
@@ -112,6 +120,10 @@ jobs:
             [[ $path =~ ^/home/[a-zA-Z0-9_-]+/ebtest/[a-zA-Z0-9_-]+$ ]] || exit 1
           done
           [[ $(dirname "$DEPLOY_PATH") == "$(dirname "$PUBLIC_PATH")" && $DEPLOY_PATH != "$PUBLIC_PATH" ]] || exit 1
+          for name in APP_URL QUEUE_CONNECTION SESSION_LIFETIME MAIL_FROM_ADDRESS STAGING_MAIL_TO; do
+            if [[ -n ${!name} && ${!name} != *$'\n'* ]]; then echo "::add-mask::${!name}"; fi
+          done
+          bash scripts/deploy/env-overrides.sh build "$RUNNER_TEMP/env.overrides"
           PHP_BIN=${DEPLOY_PHP_BIN:-php}
           [[ $PHP_BIN =~ ^[a-zA-Z0-9_./-]+$ ]] || exit 1
           export SSHPASS="$SSH_PASSWORD"
@@ -137,6 +149,11 @@ jobs:
             sshpass -e scp "${scp_args[@]}" "$RUNNER_TEMP/env.deploy" "$target:$incoming/env.deploy"
             rm -f "$RUNNER_TEMP/env.deploy"
           fi
+          if [[ -s $RUNNER_TEMP/env.overrides ]]; then
+            echo "Dedicated environment secrets: $(cut -d= -f1 "$RUNNER_TEMP/env.overrides" | paste -sd' ')"
+            sshpass -e scp "${scp_args[@]}" "$RUNNER_TEMP/env.overrides" "$target:$incoming/env.overrides"
+          fi
+          rm -f "$RUNNER_TEMP/env.overrides"
           set +e
           remote_output=$(sshpass -e ssh "${ssh_args[@]}" "$target" "bash '$incoming/remote.sh' '$DEPLOY_PATH' '$PUBLIC_PATH' '$GITHUB_SHA' '$PHP_BIN'" 2>&1)
           remote_status=$?
