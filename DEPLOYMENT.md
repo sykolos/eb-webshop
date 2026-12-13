@@ -8,7 +8,9 @@ The user chose to keep the already working deployment connection and server
 configuration. A develop push deploys to https://ebtest.dekor26.hu after the
 verify job succeeds. This includes documentation-only pushes. Pushes to
 `codex/**` and pull requests targeting `develop` run verification only.
-Production is not a deployment target.
+A push to `main` deploys to production through the `deploy-production` job
+after verification and the manual approval of the GitHub `production`
+environment (see "Éles kiadás (main)" below).
 
 There is no STAGING_DEPLOY_ENABLED switch, GitHub staging environment approval,
 configuration-audit workflow, or requirement for new staging secrets.
@@ -168,3 +170,78 @@ output off on public pages; review logs privately before sharing any excerpt.
 - Ugyanitt: `Order placed.` (rendelés, tételszám, összeg), `Mail sent.` és staging alatt `Staging mail redirected.` / `Staging mail dropped` (maszkolt címzettel), `Order notification failed.`, `Queued job failed.`, `Login failed.` / `Login refused` (maszkolt email, IP), valamint `Audit event recorded.` minden admin módosításnál.
 - `storage/logs/performance-YYYY-MM-DD.log`: lassú kérések (`LOG_SLOW_REQUEST_MS`, alapból 1500), lassú lekérdezések SQL-szövege paraméterek nélkül (`LOG_SLOW_QUERY_MS`, alapból 300) és sok lekérdezést futtató kérések (`LOG_QUERY_COUNT_WARNING`, alapból 120).
 - A naplóba jelszó, token, kérésadat és teljes email-cím nem kerül. Megőrzés: `LOG_DAILY_DAYS` (alapból 14 nap).
+
+## Éles kiadás (main)
+
+A `main` ágra pusholás a verify job után a `deploy-production` jobot indítja. A
+staging (`develop`) feltétele, secretjei és viselkedése nem változott; a két
+telepítés közös `laravel-server-deploy` concurrency csoportban fut, sosem egyszerre.
+
+### GitHub beállítás (egyszer)
+
+1. Settings → Environments → `production` létrehozása, **Required reviewers**: a
+   tulajdonos. Deployment branches: csak `main`. Jóváhagyás nélkül a job nem indul.
+2. Environment secretek (`production`):
+
+| Secret | Érték |
+| --- | --- |
+| PROD_SSH_HOST | az éles szerver címe (pl. 185.51.64.55) |
+| PROD_SSH_USER | cPanel felhasználó (electrob2) |
+| PROD_SSH_PORT | 22 |
+| PROD_SSH_KEY | **külön, csak a deployhoz generált** privát kulcs (OpenSSH formátum), a nyilvános fele a cPanel SSH Access alatt engedélyezve |
+| PROD_SSH_KNOWN_HOSTS | `ssh-keyscan -p 22 HOST` kimenete, kézzel összevetve az ismert ujjlenyomattal; kötelező, `StrictHostKeyChecking=yes` |
+| PROD_DEPLOY_PATH | /home/USER/myapp |
+| PROD_PUBLIC_PATH | /home/USER/public_html |
+| PROD_MAINTENANCE_SECRET | 16–128 karakter (betű, szám, `_`, `-`); a karbantartás alatti bejutási link titka |
+| ENV_PRODUCTION | opcionális; csak akkor használja, ha a szerveren még nincs `.env` |
+
+3. Environment változók (variables):
+
+| Változó | Érték |
+| --- | --- |
+| PROD_PHP_BIN | /opt/cpanel/ea-php82/root/usr/bin/php |
+| PROD_KEEP_DOWN | `true` az első kiadásnál (nyitás csak a tesztek után), később `false` |
+| PROD_APP_URL | https://electrobusiness.hu |
+
+### Mit csinál a production job
+
+- Ugyanaz a csomag (`package.sh`) és `remote.sh`, mint stagingen, de SSH kulccsal
+  (`ssh -i`, BatchMode, rögzített hostkulcs), sshpass nélkül.
+- A `remote.sh` élesen a `/home/USER/myapp` + `/home/USER/public_html` elrendezést
+  fogadja el (közös szülő); minden más útvonalat elutasít. A kódmentés
+  (`.deploy-backups`), a migráció előtti DB dump (`.db-backups`), a zár és a
+  feltöltési mappa a `/home/USER` alatt, a webrooton kívül van.
+- Előellenőrzés a valódi éles `.env` másolatával, `check.php --production`:
+  `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL` = PROD_APP_URL.
+- A public takarítás megtartja: `storage`, `media`, `.well-known`, `index.php`,
+  `.htaccess`, `.laravel-path.php`, `php.ini`, `.user.ini`, `cgi-bin`. Minden
+  más régi fájl törlődik a webrootból (a kódmentésben megvan).
+- A csomag `.htaccess`-e felülírja a cPanel MultiPHP handler blokkját, ezért élesen
+  a script visszaírja a PROD_PHP_BIN verziójára (`ea-php82` → `AddHandler
+  application/x-httpd-ea-php82`). A document root jogosultsága (pl. 750) megmarad.
+- `PROD_KEEP_DOWN=true`: a végén `artisan up` helyett
+  `artisan down --render=errors::503 --retry=60 --secret=…`; a titok nem kerül a
+  naplóba (privát fájlként megy fel, beolvasás után törlődik). Hiba esetén is
+  karbantartásban marad az oldal; ha a hiba a kódcsere előtt történt, a régi kód
+  marad a helyén. Ha a hiba utáni `down` a régi kóddal fut, a titok nem
+  frissül: ilyenkor SSH-n kell vizsgálni.
+- Smoke: `smoke.php PROD_APP_URL`; KEEP_DOWN esetén a `/`, `/contact`, `/login`
+  503-at ad, a `/<titok>` link 302-vel beállítja a bypass sütit, utána ugyanezek
+  200-at adnak. A titok és a válaszok nem kerülnek a kimenetbe.
+
+### Nyitás a tesztek után
+
+1. Böngészőben `https://electrobusiness.hu/<PROD_MAINTENANCE_SECRET>` → a süti
+   birtokában az oldal belülről tesztelhető, kívülről 503.
+2. Smoke és kézi tesztek után SSH-n:
+
+       cd ~/myapp && /opt/cpanel/ea-php82/root/usr/bin/php artisan up
+
+3. A következő kiadásokhoz `PROD_KEEP_DOWN=false`.
+
+### Visszaállítás
+
+Kód: `~/.deploy-backups/IDŐBÉLYEG-SHA` (app.tgz, public.tgz, SHA256SUMS).
+Adatbázis: `~/.db-backups/*pre-deploy*.sql.gz`. Az éles táblák nagy része MyISAM,
+a migráció nem tranzakciós: hiba esetén a DB-t a dumpból kell visszatölteni,
+`migrate:rollback` helyett.

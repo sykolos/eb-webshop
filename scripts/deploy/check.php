@@ -29,10 +29,29 @@ $app = require $appPath.'/bootstrap/app.php';
 $app->instance('path.public', $publicPath);
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 
+// Expected APP_URL: --app-url=URL argument, then EXPECTED_APP_URL, then the given default.
+$expectedUrl = function (?string $default) use ($argv): ?string {
+    foreach ($argv as $argument) {
+        if (str_starts_with($argument, '--app-url=')) {
+            return rtrim(substr($argument, strlen('--app-url=')), '/');
+        }
+    }
+    $fromEnvironment = getenv('EXPECTED_APP_URL');
+
+    return is_string($fromEnvironment) && $fromEnvironment !== '' ? rtrim($fromEnvironment, '/') : $default;
+};
+
+if (in_array('--production', $argv, true)) {
+    $check($app->environment('production'), 'Production deployment requires APP_ENV=production.');
+    $check(config('app.debug') === false, 'Production APP_DEBUG must be false.');
+    $productionUrl = $expectedUrl(null);
+    $check($productionUrl === null || rtrim((string) config('app.url'), '/') === $productionUrl, 'Unexpected production APP_URL.');
+}
+
 if (in_array('--staging', $argv, true)) {
     $check($app->environment('staging') && config('staging.enabled'), 'Deployment requires APP_ENV=staging.');
     $check(config('app.debug') === false, 'Staging APP_DEBUG must be false.');
-    $check(config('app.url') === 'https://ebtest.dekor26.hu', 'Unexpected staging APP_URL.');
+    $check(config('app.url') === $expectedUrl('https://ebtest.dekor26.hu'), 'Unexpected staging APP_URL.');
     $check(config('staging.username') !== '' && password_get_info((string) config('staging.password_hash'))['algoName'] !== 'unknown',
         'Configure staging access username and a valid password hash.');
     $check((bool) filter_var(config('staging.mail_to'), FILTER_VALIDATE_EMAIL), 'Configure a dedicated STAGING_MAIL_TO sink.');

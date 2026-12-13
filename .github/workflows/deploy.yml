@@ -2,7 +2,7 @@ name: Build & Deploy (Laravel)
 
 on:
   push:
-    branches: [develop, 'codex/**']
+    branches: [develop, main, 'codex/**']
   pull_request:
     branches: [develop]
   workflow_dispatch:
@@ -61,6 +61,10 @@ jobs:
     if: github.ref == 'refs/heads/develop' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Staging and production deployments never run at the same time.
+    concurrency:
+      group: laravel-server-deploy
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -173,3 +177,139 @@ jobs:
           exit "$remote_status"
       - name: Check deployed website
         run: php scripts/deploy/smoke.php
+
+  deploy-production:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Required reviewers are configured on the GitHub "production" environment.
+    environment:
+      name: production
+      url: ${{ vars.PROD_APP_URL }}
+    concurrency:
+      group: laravel-server-deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2.31'
+          extensions: mbstring, bcmath, fileinfo, curl, pdo_mysql, xml, gd, zip
+          coverage: none
+      - name: Install production dependencies
+        run: composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontend-${{ github.sha }}
+          path: public/build
+      - name: Validate production settings
+        env:
+          PROD_SSH_HOST: ${{ secrets.PROD_SSH_HOST }}
+          PROD_SSH_USER: ${{ secrets.PROD_SSH_USER }}
+          PROD_SSH_PORT: ${{ secrets.PROD_SSH_PORT }}
+          PROD_SSH_KEY: ${{ secrets.PROD_SSH_KEY }}
+          PROD_SSH_KNOWN_HOSTS: ${{ secrets.PROD_SSH_KNOWN_HOSTS }}
+          PROD_DEPLOY_PATH: ${{ secrets.PROD_DEPLOY_PATH }}
+          PROD_PUBLIC_PATH: ${{ secrets.PROD_PUBLIC_PATH }}
+          PROD_MAINTENANCE_SECRET: ${{ secrets.PROD_MAINTENANCE_SECRET }}
+          PROD_PHP_BIN: ${{ vars.PROD_PHP_BIN }}
+          PROD_KEEP_DOWN: ${{ vars.PROD_KEEP_DOWN }}
+          PROD_APP_URL: ${{ vars.PROD_APP_URL }}
+        run: |
+          set -euo pipefail
+          for name in PROD_SSH_HOST PROD_SSH_USER PROD_SSH_PORT PROD_SSH_KEY PROD_SSH_KNOWN_HOSTS PROD_DEPLOY_PATH PROD_PUBLIC_PATH PROD_PHP_BIN PROD_APP_URL; do
+            test -n "${!name}" || { echo "::error::Missing production setting: $name"; exit 1; }
+          done
+          [[ $PROD_SSH_HOST =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ && $PROD_SSH_USER =~ ^[a-zA-Z0-9_-]+$ && $PROD_SSH_PORT =~ ^[0-9]+$ ]] || { echo '::error::Invalid SSH host, user or port.'; exit 1; }
+          [[ $PROD_DEPLOY_PATH =~ ^/home/[a-zA-Z0-9_-]+/myapp$ && $PROD_PUBLIC_PATH == "$(dirname "$PROD_DEPLOY_PATH")/public_html" ]] || { echo '::error::Production paths must be /home/USER/myapp and /home/USER/public_html.'; exit 1; }
+          [[ $PROD_PHP_BIN =~ ^[a-zA-Z0-9_./-]+$ ]] || { echo '::error::Invalid PROD_PHP_BIN.'; exit 1; }
+          [[ $PROD_APP_URL =~ ^https://[A-Za-z0-9.-]+$ ]] || { echo '::error::PROD_APP_URL must be https://HOST without a path.'; exit 1; }
+          keep_down=${PROD_KEEP_DOWN:-false}
+          [[ $keep_down == true || $keep_down == false ]] || { echo '::error::PROD_KEEP_DOWN must be true or false.'; exit 1; }
+          if [[ $keep_down == true ]]; then
+            [[ $PROD_MAINTENANCE_SECRET =~ ^[A-Za-z0-9_-]{16,128}$ ]] || { echo '::error::PROD_KEEP_DOWN=true needs PROD_MAINTENANCE_SECRET (16-128 letters, digits, _ or -).'; exit 1; }
+          fi
+      - name: Prepare verified release
+        env:
+          DEPLOY_PATH: ${{ secrets.PROD_DEPLOY_PATH }}
+          PUBLIC_PATH: ${{ secrets.PROD_PUBLIC_PATH }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$GITHUB_SHA" > REVISION
+          php scripts/deploy/configure-path.php
+          bash scripts/deploy/package.sh "$RUNNER_TEMP/release"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-production-${{ github.sha }}
+          path: ${{ runner.temp }}/release
+          if-no-files-found: error
+          retention-days: 30
+      - name: Deploy to production via SSH key
+        env:
+          PROD_SSH_HOST: ${{ secrets.PROD_SSH_HOST }}
+          PROD_SSH_USER: ${{ secrets.PROD_SSH_USER }}
+          PROD_SSH_PORT: ${{ secrets.PROD_SSH_PORT }}
+          PROD_SSH_KEY: ${{ secrets.PROD_SSH_KEY }}
+          PROD_SSH_KNOWN_HOSTS: ${{ secrets.PROD_SSH_KNOWN_HOSTS }}
+          DEPLOY_PATH: ${{ secrets.PROD_DEPLOY_PATH }}
+          PUBLIC_PATH: ${{ secrets.PROD_PUBLIC_PATH }}
+          ENV_PRODUCTION: ${{ secrets.ENV_PRODUCTION }}
+          PROD_MAINTENANCE_SECRET: ${{ secrets.PROD_MAINTENANCE_SECRET }}
+          PROD_PHP_BIN: ${{ vars.PROD_PHP_BIN }}
+          PROD_KEEP_DOWN: ${{ vars.PROD_KEEP_DOWN }}
+          PROD_APP_URL: ${{ vars.PROD_APP_URL }}
+        run: |
+          set -euo pipefail
+          umask 077
+          keep_down=${PROD_KEEP_DOWN:-false}
+          key_file="$RUNNER_TEMP/prod_ssh_key"
+          known_hosts="$RUNNER_TEMP/prod_known_hosts"
+          printf '%s\n' "$PROD_SSH_KEY" | tr -d '\r' > "$key_file"
+          chmod 600 "$key_file"
+          printf '%s\n' "$PROD_SSH_KNOWN_HOSTS" > "$known_hosts"
+          trap 'rm -f "$key_file" "$RUNNER_TEMP/env.deploy" "$RUNNER_TEMP/maintenance.secret"' EXIT
+          # Host key pinning is mandatory in production.
+          common=(-i "$key_file" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$known_hosts" -o LogLevel=ERROR -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=4)
+          ssh_args=(-p "$PROD_SSH_PORT" "${common[@]}")
+          scp_args=(-P "$PROD_SSH_PORT" "${common[@]}")
+          target="$PROD_SSH_USER@$PROD_SSH_HOST"
+          incoming="$(dirname "$DEPLOY_PATH")/.deploy-incoming/$GITHUB_SHA"
+          ssh "${ssh_args[@]}" "$target" "umask 077; mkdir -p '$incoming'"
+          scp "${scp_args[@]}" "$RUNNER_TEMP/release/"* scripts/deploy/remote.sh "$target:$incoming/"
+          if [[ -n $ENV_PRODUCTION ]]; then
+            # Used by remote.sh only when the server has no .env yet.
+            printf '%s\n' "$ENV_PRODUCTION" > "$RUNNER_TEMP/env.deploy"
+            scp "${scp_args[@]}" "$RUNNER_TEMP/env.deploy" "$target:$incoming/env.deploy"
+            rm -f "$RUNNER_TEMP/env.deploy"
+          fi
+          if [[ $keep_down == true ]]; then
+            printf '%s\n' "$PROD_MAINTENANCE_SECRET" > "$RUNNER_TEMP/maintenance.secret"
+            scp "${scp_args[@]}" "$RUNNER_TEMP/maintenance.secret" "$target:$incoming/maintenance.secret"
+            rm -f "$RUNNER_TEMP/maintenance.secret"
+          fi
+          set +e
+          remote_output=$(ssh "${ssh_args[@]}" "$target" "KEEP_DOWN='$keep_down' EXPECTED_APP_URL='$PROD_APP_URL' bash '$incoming/remote.sh' '$DEPLOY_PATH' '$PUBLIC_PATH' '$GITHUB_SHA' '$PROD_PHP_BIN'" 2>&1)
+          remote_status=$?
+          set -e
+          printf '%s\n' "$remote_output"
+          if [[ $remote_status -ne 0 ]]; then
+            echo "::error title=Production deploy failed::${remote_output//$'\n'/ }"
+            set +e
+            diagnostics=$(ssh "${ssh_args[@]}" "$target" "printf '%s\n' '--- deploy diagnostics ---'; if test -f '$incoming/preflight.log'; then cat '$incoming/preflight.log'; fi; printf '%s\n' '--- runtime markers ---'; ls -la '$incoming' '$DEPLOY_PATH/storage/framework' 2>&1" 2>&1)
+            set -e
+            printf '%s\n' "$diagnostics"
+          fi
+          exit "$remote_status"
+      - name: Check production website
+        env:
+          PROD_APP_URL: ${{ vars.PROD_APP_URL }}
+          PROD_KEEP_DOWN: ${{ vars.PROD_KEEP_DOWN }}
+          MAINTENANCE_SECRET: ${{ secrets.PROD_MAINTENANCE_SECRET }}
+        run: |
+          set -euo pipefail
+          if [[ ${PROD_KEEP_DOWN:-false} == true ]]; then
+            SMOKE_EXPECT_MAINTENANCE=true php scripts/deploy/smoke.php "$PROD_APP_URL"
+          else
+            MAINTENANCE_SECRET='' php scripts/deploy/smoke.php "$PROD_APP_URL"
+          fi

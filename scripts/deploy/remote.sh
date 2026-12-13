@@ -8,11 +8,22 @@ revision=${3:?Release revision required}
 php_bin=${4:-php}
 [[ $revision =~ ^[a-f0-9]{40}$ ]] || exit 1
 [[ $php_bin =~ ^[a-zA-Z0-9_./-]+$ ]] || exit 1
+# KEEP_DOWN=true leaves the site in maintenance mode after a successful release
+# (production first release); the bypass secret arrives as a private file.
+keep_down=${KEEP_DOWN:-false}
+[[ $keep_down == true || $keep_down == false ]] || { echo 'KEEP_DOWN must be true or false.' >&2; exit 1; }
 
+# Two accepted layouts: staging (/home/USER/ebtest/X siblings) and the existing
+# production account (/home/USER/myapp with /home/USER/public_html).
+staging_path='^/home/[a-zA-Z0-9_-]+/ebtest/[a-zA-Z0-9_-]+$'
+if [[ $app =~ $staging_path && $public =~ $staging_path ]]; then
+  layout=staging
+elif [[ $app =~ ^/home/[a-zA-Z0-9_-]+/myapp$ && $public == "$(dirname "$app")/public_html" ]]; then
+  layout=production
+else
+  echo 'Deployment paths must be sibling directories inside /home/USER/ebtest, or /home/USER/myapp with /home/USER/public_html.' >&2; exit 1
+fi
 for path in "$app" "$public"; do
-  [[ $path =~ ^/home/[a-zA-Z0-9_-]+/ebtest/[a-zA-Z0-9_-]+$ ]] || {
-    echo 'Deployment paths must be sibling directories inside /home/USER/ebtest.' >&2; exit 1;
-  }
   [[ $(realpath -m "$path") == "$path" ]] || { echo 'Symlinked deployment path refused.' >&2; exit 1; }
 done
 [[ $app != "$public" && $(dirname "$app") == "$(dirname "$public")" ]] || exit 1
@@ -26,6 +37,16 @@ mkdir -p "$app" "$public" "$base/.deploy-backups"
 exec 9>"$base/.deploy.lock"
 flock -n 9 || { echo 'Another deployment is active.' >&2; exit 1; }
 cd "$incoming"
+maintenance_secret=''
+if [[ $keep_down == true ]]; then
+  maintenance_secret=$(cat "$incoming/maintenance.secret" 2>/dev/null || true)
+  rm -f -- "$incoming/maintenance.secret"
+  [[ $maintenance_secret =~ ^[A-Za-z0-9_-]{16,128}$ ]] || { echo 'KEEP_DOWN requires a valid maintenance secret (not printed).' >&2; exit 1; }
+fi
+# The bypass secret must never reach the log: Artisan prints it, so stdout is dropped.
+enter_kept_maintenance() {
+  (cd "$app" && "$php_bin" artisan down --render=errors::503 --retry=60 --secret="$maintenance_secret") >/dev/null
+}
 candidate=''
 backup='not-created'
 maintenance_started=false
@@ -33,13 +54,19 @@ replacement_started=false
 cleanup() {
   code=$?
   trap - EXIT
-  rm -f -- "$incoming/env.deploy" "$incoming/env.overrides"
+  rm -f -- "$incoming/env.deploy" "$incoming/env.overrides" "$incoming/maintenance.secret"
   if [[ -n $candidate && $candidate == "$incoming"/preflight.* ]]; then
     rm -rf -- "$candidate"
   fi
   if [[ $code -ne 0 ]]; then
     echo "Deployment failed; backup: $backup" >&2
-    if $maintenance_started; then
+    if $maintenance_started && [[ $keep_down == true ]]; then
+      echo 'Deployment failed after maintenance; KEEP_DOWN keeps the site in maintenance mode for diagnosis.' >&2
+      if [[ -f "$app/artisan" ]]; then
+        enter_kept_maintenance || true
+      fi
+      test -f "$app/storage/framework/down" || echo 'WARNING: maintenance marker missing; check the site immediately.' >&2
+    elif $maintenance_started; then
       echo 'Deployment failed after maintenance; restoring service mode for the current release.' >&2
       if [[ -f "$app/artisan" ]]; then
         (cd "$app" && "$php_bin" artisan up) || true
@@ -62,7 +89,10 @@ echo 'Release archives validated.'
 [[ ! -e "$public/storage" || -L "$public/storage" ]] || {
   echo 'public/storage is a real directory; migrate uploads before deployment.' >&2; exit 1;
 }
-if [[ -f "$app/storage/framework/down" ]]; then
+if [[ $keep_down == true && -f "$app/storage/framework/down" ]]; then
+  # A kept-down site (e.g. a fix release before opening) must not open here.
+  echo 'Existing maintenance state kept (KEEP_DOWN).'
+elif [[ -f "$app/storage/framework/down" ]]; then
   echo 'Stale maintenance state detected; restoring the current release before preflight.'
   if [[ -f "$app/artisan" ]]; then
     (cd "$app" && "$php_bin" artisan up) || rm -f -- "$app/storage/framework/down"
@@ -70,8 +100,10 @@ if [[ -f "$app/storage/framework/down" ]]; then
     rm -f -- "$app/storage/framework/down"
   fi
 fi
-test ! -f "$app/storage/framework/down" || { echo 'Existing maintenance state; inspect before deploying.' >&2; exit 1; }
-echo 'Existing maintenance state cleared.'
+if [[ $keep_down != true ]]; then
+  test ! -f "$app/storage/framework/down" || { echo 'Existing maintenance state; inspect before deploying.' >&2; exit 1; }
+  echo 'Existing maintenance state cleared.'
+fi
 
 # Boot the candidate with a private copy of the actual environment before downtime.
 environment="$app/.env"
@@ -93,7 +125,11 @@ fi
 if ! (
   cd "$candidate" || exit 1
   DEPLOY_PATH="$candidate" PUBLIC_PATH="$candidate/public" "$php_bin" scripts/deploy/configure-path.php || exit 1
-  "$php_bin" scripts/deploy/check.php "$candidate/public"
+  if [[ $layout == production ]]; then
+    "$php_bin" scripts/deploy/check.php "$candidate/public" --production
+  else
+    "$php_bin" scripts/deploy/check.php "$candidate/public"
+  fi
 ) >"$incoming/preflight.log" 2>&1; then
   echo 'Candidate validation failed; inspect the private preflight.log. Live code was not changed.' >&2
   exit 1
@@ -147,13 +183,26 @@ rm -f "$app/bootstrap/cache/config.php" "$app"/bootstrap/cache/routes-*.php "$ap
 # Public uploads live in PUBLIC_PATH/media so Apache serves them without PHP.
 printf "<?php\nreturn '%s';\n" "$public" > "$app/bootstrap/public-path.php"
 
-# Validated, fixed staging path; preserve uploads and certificate challenge files.
-find "$public" -mindepth 1 -maxdepth 1 ! -name storage ! -name media ! -name .well-known ! -name index.php ! -name .htaccess ! -name .laravel-path.php -exec rm -rf -- {} +
+# Validated, fixed path; preserve uploads, certificate challenge files and the
+# hosting panel's PHP settings.
+public_mode=$(stat -c %a "$public")
+find "$public" -mindepth 1 -maxdepth 1 ! -name storage ! -name media ! -name .well-known ! -name index.php ! -name .htaccess ! -name .laravel-path.php ! -name php.ini ! -name .user.ini ! -name cgi-bin -exec rm -rf -- {} +
 tar -C "$public" -xzf public.tgz
+# Production: the release .htaccess replaces the cPanel MultiPHP handler block,
+# so write it again for the PHP version the deployment itself runs with.
+if [[ $layout == production && $php_bin =~ ^/opt/cpanel/ea-php([0-9]{2})/root/usr/bin/php$ ]] && ! grep -q 'cPanel-generated handler' "$public/.htaccess"; then
+  php_package="ea-php${BASH_REMATCH[1]}"
+  printf '\n# php -- BEGIN cPanel-generated handler, do not edit\n# Set the "%s" package as the default "PHP" programming language.\n<IfModule mime_module>\n  AddHandler application/x-httpd-%s .php .php8 .phtml\n</IfModule>\n# php -- END cPanel-generated handler, do not edit\n' "$php_package" "$php_package" >> "$public/.htaccess"
+  echo "PHP handler set to $php_package for the public directory."
+fi
 (cd "$app" && "$php_bin" scripts/deploy/sync-media.php "$app/storage/app/public" "$public/media")
 find "$public" -type d -exec chmod 755 {} +
 find "$public" -type f -exec chmod 644 {} +
-chmod 755 "$public"
+if [[ $layout == production ]]; then
+  chmod "$public_mode" "$public"
+else
+  chmod 755 "$public"
+fi
 ln -sfn "$app/storage/app/public" "$public/storage"
 cd "$app"
 echo 'Running post-deploy validation and migrations.'
@@ -163,8 +212,13 @@ echo 'Running post-deploy validation and migrations.'
 echo 'Rebuilding application caches.'
 "$php_bin" artisan config:cache
 "$php_bin" artisan view:cache
-echo 'Restoring live mode.'
-"$php_bin" artisan up
+if [[ $keep_down == true ]]; then
+  echo 'KEEP_DOWN: the site stays in maintenance mode; open it with php artisan up after the checks.'
+  enter_kept_maintenance
+else
+  echo 'Restoring live mode.'
+  "$php_bin" artisan up
+fi
 # Ask an existing supervised worker to reload the deployed code. A server using
 # sync queues or another cache backend must not turn a successful release into
 # a maintenance-mode outage.

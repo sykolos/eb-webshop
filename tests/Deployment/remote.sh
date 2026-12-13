@@ -4,7 +4,9 @@ set -euo pipefail
 # Linux filesystem integration test. PHP commands are simulated; no database or SSH.
 root=$(cd "$(dirname "$0")/../.." && pwd)
 home=$(mktemp -d /home/eb-deploy-test-XXXXXX)
-trap '[[ $home == /home/eb-deploy-test-* ]] && rm -rf -- "$home"' EXIT
+# Production layout needs /home/USER/myapp and /home/USER/public_html directly.
+prod_home=$(mktemp -d /home/eb-deploy-prod-XXXXXX)
+trap '[[ $home == /home/eb-deploy-test-* ]] && rm -rf -- "$home"; [[ $prod_home == /home/eb-deploy-prod-* ]] && rm -rf -- "$prod_home"' EXIT
 revision=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 base="$home/ebtest"
 app="$base/myapp"
@@ -24,7 +26,7 @@ case "$1" in
     php "$@" ;;
   scripts/deploy/check.php)
     grep -qx 'APP_KEY=unchanged-test-key' .env
-    [[ $# == 2 ]]
+    [[ $# == 2 || ( $# == 3 && $3 == --production ) ]]
     [[ $(cat "$2/.laravel-path.php") == "$PWD" ]] ;;
   artisan)
     case "$2" in
@@ -40,7 +42,7 @@ BASH
 chmod +x "$home/fake-php"
 
 prepare() {
-  [[ $base == "$home/ebtest" ]] || exit 1
+  [[ $base == "$home/ebtest" || $base == "$prod_home" ]] || exit 1
   rm -rf -- "$base" "$home/release"
   : > "$TRACE_FILE"
   mkdir -p "$app/app" "$app/storage/app/public" "$app/storage/framework" "$public/.well-known" "$incoming"
@@ -262,3 +264,82 @@ for tampered in $'APP_URL=https://a.test\nAPP_KEY=stolen\n' $'APP_URL="https://a
   assert_private_cleanup
 done
 echo 'PASS: tampered or duplicated overrides are rejected before maintenance'
+
+# Production layout: /home/USER/myapp + /home/USER/public_html (common parent).
+base="$prod_home"
+app="$base/myapp"
+public="$base/public_html"
+incoming="$base/.deploy-incoming/$revision"
+secret=Prod_Maintenance-Secret_1234567890
+
+prepare_production() {
+  prepare
+  printf 'keep-php-ini' > "$public/php.ini"
+  printf 'keep-user-ini' > "$public/.user.ini"
+  mkdir -p "$public/cgi-bin"
+  printf 'old-zip' > "$public/public.zip"
+  chmod 750 "$public"
+}
+
+prepare_production
+deploy
+[[ $(cat "$app/app/new.php") == new-code && ! -e "$app/app/old.php" ]]
+[[ $(cat "$public/php.ini") == keep-php-ini && $(cat "$public/.user.ini") == keep-user-ini && -d "$public/cgi-bin" ]]
+[[ ! -e "$public/public.zip" && ! -e "$public/old.js" ]]
+[[ $(cat "$public/.well-known/token") == keep-challenge && $(cat "$public/media/photo.jpg") == keep-media ]]
+[[ $(stat -c %a "$public") == 750 ]]
+[[ ! -f "$app/storage/framework/down" ]]
+grep -q 'preflight.*scripts/deploy/check.php .* --production' "$TRACE_FILE"
+[[ -n $(find "$base/.deploy-backups" -name app.tgz -print) && -f "$base/.db-backups/db-test-pre-deploy.sql.gz" ]]
+assert_private_cleanup
+echo 'PASS: production layout deploys, keeps hosting PHP settings and document root mode'
+
+prepare_production
+printf '%s\n' "$secret" > "$incoming/maintenance.secret"
+KEEP_DOWN=true deploy
+[[ $(cat "$app/app/new.php") == new-code ]]
+[[ -f "$app/storage/framework/down" ]]
+grep -q "^$app|artisan down --render=errors::503 --retry=60 --secret=$secret$" "$TRACE_FILE"
+if grep -q 'artisan up' "$TRACE_FILE"; then exit 1; fi
+if grep -qF "$secret" "$home/result.log"; then exit 1; fi
+[[ ! -e "$incoming/maintenance.secret" ]]
+assert_private_cleanup
+echo 'PASS: KEEP_DOWN keeps production in maintenance with the secret, never logged'
+
+# A later release while kept down must not open the site before preflight.
+printf '%s\n' "$secret" > "$incoming/maintenance.secret"
+: > "$TRACE_FILE"
+sleep 1 # code snapshot folders are named per second
+KEEP_DOWN=true deploy
+[[ -f "$app/storage/framework/down" ]]
+if grep -q 'artisan up' "$TRACE_FILE"; then exit 1; fi
+echo 'PASS: KEEP_DOWN redeploy keeps an existing maintenance state'
+
+prepare_production
+if KEEP_DOWN=true deploy; then exit 1; fi
+assert_untouched
+grep -q 'KEEP_DOWN requires a valid maintenance secret' "$home/result.log"
+echo 'PASS: KEEP_DOWN without a secret is rejected before maintenance'
+
+prepare_production
+printf '%s\n' "$secret" > "$incoming/maintenance.secret"
+if FAIL_MIGRATION=1 KEEP_DOWN=true deploy; then exit 1; fi
+[[ -f "$app/storage/framework/down" ]]
+if grep -q 'artisan up' "$TRACE_FILE"; then exit 1; fi
+if grep -qF "$secret" "$home/result.log"; then exit 1; fi
+[[ ! -e "$incoming/maintenance.secret" ]]
+echo 'PASS: failed production migration with KEEP_DOWN stays in maintenance'
+
+prepare_production
+printf '%s\n' "$secret" > "$incoming/maintenance.secret"
+if FAIL_DB_BACKUP=1 KEEP_DOWN=true deploy; then exit 1; fi
+[[ $(cat "$app/app/old.php") == old-code && ! -e "$app/app/new.php" ]]
+[[ -f "$app/storage/framework/down" ]]
+echo 'PASS: KEEP_DOWN failure before replacement keeps the old code in maintenance'
+
+prepare_production
+for pair in "$base/myapp|$base/www" "$base/app|$base/public_html" "$base/myapp|$base/myapp" "$base/ebtest/myapp|$base/public_html"; do
+  if bash "$root/scripts/deploy/remote.sh" "${pair%%|*}" "${pair#*|}" "$revision" "$home/fake-php" >"$home/result.log" 2>&1; then exit 1; fi
+done
+assert_untouched
+echo 'PASS: other production paths are refused'
