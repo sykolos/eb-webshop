@@ -23,6 +23,12 @@ public="$base/public_html"
 incoming="$base/.deploy-incoming/$revision"
 export TRACE_FILE="$home/commands.log"
 
+# The hosting runs under CageFS without /dev/fd: process substitution fails there.
+if grep -nE '[<>]\(' "$root/scripts/deploy/remote.sh"; then
+  echo 'FAIL remote.sh uses process substitution' >&2; exit 1
+fi
+echo 'PASS remote.sh has no process substitution'
+
 cat >"$home/fake-php" <<'BASH'
 #!/usr/bin/env bash
 set -euo pipefail

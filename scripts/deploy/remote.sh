@@ -145,10 +145,11 @@ tar -C "$app" -czf "$backup/app.tgz" --exclude='./.env*' --exclude='./storage' -
 tar -C "$public" -czf "$backup/public.tgz" --exclude='./storage' --exclude='./media' --exclude='./.well-known' .
 (cd "$backup" && sha256sum app.tgz public.tgz > SHA256SUMS)
 # Keep the newest code snapshots only; shared hosting quota is limited.
-mapfile -t old_backups < <(find "$base/.deploy-backups" -mindepth 1 -maxdepth 1 -type d -name '20*' | sort | head -n -10)
-for old_backup in "${old_backups[@]}"; do
-  [[ $old_backup == "$base/.deploy-backups/"20* ]] && rm -rf -- "$old_backup"
-done
+# No process substitution: CageFS hosts have no /dev/fd.
+old_backups=$(find "$base/.deploy-backups" -mindepth 1 -maxdepth 1 -type d -name '20*' | sort | head -n -10)
+while IFS= read -r old_backup; do
+  if [[ -n $old_backup && $old_backup == "$base/.deploy-backups/"20* ]]; then rm -rf -- "$old_backup"; fi
+done <<< "$old_backups"
 
 if [[ ! -f "$app/.env" ]]; then
   install -m 600 "$candidate/.env" "$app/.env"
