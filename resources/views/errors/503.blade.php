@@ -1,0 +1,6 @@
+@extends('errors.layout')
+@section('title','Karbantartás')
+@section('code','503')
+@section('heading','Rövid karbantartás')
+@section('message','A webshopot éppen frissítjük, néhány perc múlva újra elérhető. Köszönjük a türelmet!')
+@section('hide_home','1')
