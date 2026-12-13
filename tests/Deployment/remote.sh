@@ -1,5 +1,14 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -Eeuo pipefail
+# CI runners differ (sudo-rs, uutils); name the failing line instead of exiting silently.
+report_failure() {
+  local line=$1 command=$2 log
+  echo "FAILED: tests/Deployment/remote.sh line $line: $command" >&2
+  for log in "${home:-}/result.log" "${home:-}/build.log"; do
+    if [[ -s $log ]]; then echo "--- $log" >&2; cat "$log" >&2; fi
+  done
+}
+trap 'report_failure "$LINENO" "$BASH_COMMAND"' ERR
 
 # Linux filesystem integration test. PHP commands are simulated; no database or SSH.
 root=$(cd "$(dirname "$0")/../.." && pwd)
