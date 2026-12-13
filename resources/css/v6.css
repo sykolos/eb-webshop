@@ -300,6 +300,10 @@ body.v6-body a { color: inherit; }
 .v6-document { line-height: 1.7; }
 .v6-document h2 { margin-top: 24px; font-size: 20px; }
 .v6-document a { color: var(--eb-red); font-weight: 700; text-decoration: none; }
+.v6-legal h3 { margin: 24px 0 8px; font-size: 18px; }
+.v6-legal ul, .v6-legal ol { padding-left: 20px; }
+.v6-legal pre { white-space: pre-wrap; font: inherit; margin: 0; }
+.v6-legal .text-center { text-align: left; }
 .m14-honeypot { position: absolute; left: -10000px; width: 1px !important; height: 1px; opacity: 0; }
 
 .v6-section__header { display: flex; align-items: start; justify-content: space-between; gap: 20px; margin-bottom: 24px; }

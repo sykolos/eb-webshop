@@ -19,6 +19,8 @@
             <a href="{{ route('info', ['slug' => 'katalogus']) }}">Katalógus</a>
             <a href="{{ route('aszf') }}">ÁSZF</a>
             <a href="{{ route('adatkezelesi-nyilatkozat') }}">Adatkezelés</a>
+            <a href="{{ route('elallasi-nyilatkozat') }}">Elállás</a>
+            <a href="{{ route('impresszum') }}">Impresszum</a>
         </div>
         <div>
             <h2>Kapcsolat</h2>
