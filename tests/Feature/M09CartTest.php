@@ -126,6 +126,30 @@ class M09CartTest extends TestCase
         Queue::assertPushed(\App\Jobs\SendOrderNotifications::class);
     }
 
+    public function test_mail_server_outage_does_not_turn_a_saved_order_into_an_error_page(): void
+    {
+        $this->withoutVite();
+        config(['queue.default' => 'sync']);
+        \Illuminate\Support\Facades\Mail::shouldReceive('to')
+            ->andThrow(new \Symfony\Component\Mailer\Exception\TransportException('Connection refused'));
+        $user = User::factory()->create();
+        $this->invoice($user);
+        $shipping = $this->shipping($user);
+        $product = $this->product('M09-MAIL-DOWN');
+        $cart = Cart::create(['user_id' => $user->id]);
+        CartItem::create(['cart_id' => $cart->id, 'product_id' => $product->id, 'quantity' => 1]);
+
+        $this->actingAs($user)->post(route('validcheckout'), [
+            'shipping_address_id' => $shipping->id,
+            'payment_method' => 0,
+            'checkout_token' => (string) Str::uuid(),
+        ])->assertOk()->assertViewIs('pages.orderSuccess');
+
+        $this->assertDatabaseCount('orders', 1);
+        $this->assertDatabaseCount('cart_items', 0);
+        $this->assertDatabaseHas('order_notification_deliveries', ['notification_type' => 'customer', 'status' => 'failed']);
+    }
+
     public function test_duplicate_checkout_token_reuses_the_same_database_order(): void
     {
         $user = User::factory()->create();

@@ -216,7 +216,16 @@ final class UserManagementService
             throw ValidationException::withMessages(['user' => 'Archivált felhasználónak nem küldhető visszaállító link.']);
         }
 
-        $status = Password::sendResetLink(['email' => $user->email]);
+        try {
+            $status = Password::sendResetLink(['email' => $user->email]);
+        } catch (\Throwable $exception) {
+            \Illuminate\Support\Facades\Log::error('Password reset link could not be sent.', [
+                'user_id' => $user->id,
+                'exception' => $exception::class,
+                'message' => mb_substr($exception->getMessage(), 0, 500),
+            ]);
+            $status = 'mail_failed';
+        }
         $this->audit->record('admin.user.password_reset_requested', $user, [
             'status' => $status,
         ]);
