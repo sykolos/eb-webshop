@@ -37,6 +37,8 @@ is_allowed() {
 build() {
   local output=${1:?Output file required} key value
   : > "$output"
+  # Explicit mode: a default ACL on the parent directory can override umask.
+  chmod 600 "$output"
   for key in "${allowed_keys[@]}"; do
     value=${!key:-}
     # Tolerate surrounding whitespace from copy-paste (including CR/LF).
