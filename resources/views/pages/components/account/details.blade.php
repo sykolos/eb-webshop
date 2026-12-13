@@ -91,8 +91,8 @@
                                 <td>{{$item->quantity}}</td>
                                 <td>{{$item->unit_measure ?: ($item->product?->product_unit?->measure ?: 'db')}}</td>
                                 @unless($order->is_direct_shipping)
-                                    <td>{{ number_format($item->unit_price, 0, ',', ' ') }} Ft</td>
-                                    <td>{{ number_format($item->line_net ?? ($item->unit_price * $item->quantity), 0, ',', ' ') }} Ft</td>
+                                    <td>{{ \App\Models\Item::formatPrice(is_null($item->unit_price) ? null : (float) $item->unit_price) }}</td>
+                                    <td>{{ \App\Models\Item::formatPrice($item->lineNetValue()) }}</td>
                                 @endunless
                             </tr>
                             @endforeach
@@ -108,8 +108,8 @@
                                         <p><strong>Termék:</strong> {{ $item->product_title ?: ($item->product?->title ?: 'Történeti termék') }}</p>
                                         <p><strong>Mennyiség:</strong> {{ $item->quantity }} {{ $item->unit_measure ?: ($item->product?->product_unit?->measure ?: 'db') }}</p>
                                         @unless($order->is_direct_shipping)
-                                            <p><strong>Egységár:</strong> {{ number_format($item->unit_price, 0, ',', ' ') }} Ft</p>
-                                            <p><strong>Összesen:</strong> {{ number_format($item->line_net ?? ($item->unit_price * $item->quantity), 0, ',', ' ') }} Ft</p>
+                                            <p><strong>Egységár:</strong> {{ \App\Models\Item::formatPrice(is_null($item->unit_price) ? null : (float) $item->unit_price) }}</p>
+                                            <p><strong>Összesen:</strong> {{ \App\Models\Item::formatPrice($item->lineNetValue()) }}</p>
                                         @endunless
                                     </div>
                                 </div>

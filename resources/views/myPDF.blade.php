@@ -104,22 +104,20 @@
         </tr>
     </thead>
     <tbody>
-        @php $netTotal = 0; @endphp
+        @php
+            // The stored order total is authoritative; old items may lack a
+            // historical unit price (current price or unknown).
+            $netTotal = (float) ($order->subtotal_net ?: $order->total);
+        @endphp
         @foreach ($order->items as $index => $item)
-            @php
-                $lineTotal = $item->line_net ?? ($item->unit_price * $item->quantity);
-                if (!$order->is_direct_shipping) {
-                    $netTotal += $lineTotal;
-                }
-            @endphp
             <tr>
                 <td>{{ $index + 1 }}</td>
                 <td>{{ $item->product_title ?: ($item->product?->title ?: 'Történeti termék') }}</td>
                 <td>{{ $item->quantity }}</td>
                 <td>{{ $item->unit_measure ?: ($item->product?->product_unit?->measure ?: 'db') }}</td>
                 @unless($order->is_direct_shipping)
-                    <td>{{ number_format($item->unit_price, 0, ',', ' ') }} Ft</td>
-                    <td>{{ number_format($lineTotal, 0, ',', ' ') }} Ft</td>
+                    <td>{{ \App\Models\Item::formatPrice(is_null($item->unit_price) ? null : (float) $item->unit_price) }}</td>
+                    <td>{{ \App\Models\Item::formatPrice($item->lineNetValue()) }}</td>
                 @endunless
             </tr>
         @endforeach
