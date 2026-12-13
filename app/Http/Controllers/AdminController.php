@@ -145,8 +145,13 @@ class AdminController extends Controller
     public function user_password_reset(int $id, UserManagementService $users, Request $request)
     {
         $status = $users->sendPasswordReset($users->find($id), $request->user());
-        return back()->with($status === Password::RESET_LINK_SENT ? 'success' : 'warning',
-            $status === Password::RESET_LINK_SENT ? 'A jelszó-visszaállító link elküldve.' : 'A visszaállító link nem küldhető el: '.$status);
+        $message = match (true) {
+            $status === Password::RESET_LINK_SENT => 'A jelszó-visszaállító link elküldve.',
+            $status === 'mail_failed' => 'A visszaállító link nem küldhető el: a levelezőszerver nem érhető el. Próbáld újra később.',
+            default => 'A visszaállító link nem küldhető el: '.__($status),
+        };
+
+        return back()->with($status === Password::RESET_LINK_SENT ? 'success' : 'warning', $message);
     }
     public function units(){
         $units = product_unit::withCount('products')->orderBy('unit')->get();

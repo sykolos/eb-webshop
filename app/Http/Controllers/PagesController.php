@@ -125,7 +125,18 @@ class PagesController extends Controller
             'website' => 'nullable|string|max:0',
         ]);
 
-        SendContactMessage::dispatch($data)->afterCommit();
+        try {
+            SendContactMessage::dispatch($data)->afterCommit();
+        } catch (\Throwable $exception) {
+            \Illuminate\Support\Facades\Log::error('Contact message could not be sent.', [
+                'exception' => $exception::class,
+                'message' => mb_substr($exception->getMessage(), 0, 500),
+            ]);
+
+            return back()->withInput()->withErrors([
+                'message' => 'Az üzenet küldése most nem sikerült. Kérjük, próbáld újra később, vagy hívj minket telefonon.',
+            ]);
+        }
 
         return back()->with('success', 'Üzenetedet sikeresen elküldtük!');
     }

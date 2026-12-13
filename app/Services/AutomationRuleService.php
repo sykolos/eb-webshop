@@ -111,7 +111,17 @@ final class AutomationRuleService
         );
 
         if ($run->wasRecentlyCreated) {
-            SendAutomationNotification::dispatch($run->id);
+            try {
+                SendAutomationNotification::dispatch($run->id);
+            } catch (\Throwable $exception) {
+                // Sync queue: a mail outage must not fail the ticket/order action itself.
+                \Illuminate\Support\Facades\Log::error('Automation notification could not be sent.', [
+                    'run_id' => $run->id,
+                    'event' => $event,
+                    'exception' => $exception::class,
+                    'message' => mb_substr($exception->getMessage(), 0, 500),
+                ]);
+            }
         }
 
         return $run;
