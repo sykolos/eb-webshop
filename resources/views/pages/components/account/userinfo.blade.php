@@ -1,106 +1,119 @@
 @extends('pages.account')
-@section('title','Felhasználói adatok')
+@section('title','Partnerfiók')
 @section('content')
+@php
+    $user = auth()->user();
+    $invoice = $user->user_invoice;
+    $shippings = $user->user_shipping ?? collect();
+    $statusClass = fn (?string $status) => match ($status) {
+        'kiszállítva', 'teljesítve' => 'v6-status--success',
+        'függőben', 'feldolgozás' => 'v6-status--warning',
+        'törölve' => 'v6-status--danger',
+        default => 'v6-status--neutral',
+    };
+    $value = fn ($v) => filled($v) ? $v : '–';
+@endphp
 <div class="accounts-page account-v6-content">
     <div class="v6-container">
-        <div class="row justify-content-center">
-            {{-- Bal oldali menü --}}
-            <div class="col-12 col-md-4 col-lg-3 mb-4">
+        <div class="row">
+            <div class="col-lg-3">
                 @include('pages.components.account.header')
             </div>
 
-            {{-- Jobb oldali fő doboz --}}
-            <div class="col-lg-9 col-md-8">
-                <div class="account-v6-panel">
-                    <div class="d-flex justify-content-between align-items-center mb-4 pt-3">
-                        <h1 class="section-header m-0">Felhasználói adatok</h1>
+            <div class="col-lg-9">
+                <div class="account-v6-overview">
+                    <header class="account-v6-heading">
+                        <span class="v6-eyebrow">Áttekintés</span>
+                        <h1>Cégadatok és rendelések</h1>
+                        <p>Számlázási és szállítási adatai, legutóbbi rendelései egy helyen.</p>
+                    </header>
+
+                    <div class="account-v6-cards">
+                        <section class="account-v6-card" aria-labelledby="account-invoice-title">
+                            <div class="account-v6-card__head">
+                                <h2 id="account-invoice-title">Számlázási adatok</h2>
+                                <a class="v6-button v6-button--small v6-button--outline" href="{{ route('account.modify') }}">Szerkesztés</a>
+                            </div>
+                            @if($invoice)
+                                <dl class="account-v6-dl">
+                                    <dt>Cégnév</dt><dd>{{ $value($invoice->company_name) }}</dd>
+                                    <dt>Adószám</dt><dd>{{ $value($invoice->vatnumber) }}</dd>
+                                    <dt>Cím</dt><dd>{{ collect([$invoice->zipcode, $invoice->city, $invoice->address])->filter()->implode(', ') ?: '–' }}</dd>
+                                    <dt>Megye</dt><dd>{{ $value($invoice->state) }}</dd>
+                                    <dt>Ország</dt><dd>{{ $value($invoice->country) }}</dd>
+                                </dl>
+                            @else
+                                <p class="account-v6-muted">Még nincs megadott számlázási adat.</p>
+                            @endif
+                        </section>
+
+                        <section class="account-v6-card" aria-labelledby="account-shipping-title">
+                            <div class="account-v6-card__head">
+                                <h2 id="account-shipping-title">Szállítási cím</h2>
+                                <a class="v6-button v6-button--small v6-button--outline" href="{{ route('account.modify') }}">Szerkesztés</a>
+                            </div>
+                            @if($shippings->isNotEmpty())
+                                @if($shippings->count() > 1)
+                                    <label class="account-v6-select">
+                                        <span>Cím kiválasztása ({{ $shippings->count() }} db)</span>
+                                        <select id="shipping-select">
+                                            @foreach($shippings as $shipping)
+                                                <option value="shipping-{{ $shipping->id }}" @selected($loop->first)>{{ $shipping->zipcode }} {{ $shipping->city }}, {{ $shipping->address }}</option>
+                                            @endforeach
+                                        </select>
+                                    </label>
+                                @endif
+                                @foreach($shippings as $shipping)
+                                    <dl class="account-v6-dl shipping-card" id="shipping-{{ $shipping->id }}" @if(!$loop->first) hidden @endif>
+                                        <dt>Átvevő</dt><dd>{{ $value($shipping->receiver) }}</dd>
+                                        <dt>Telefon</dt><dd>{{ $value($shipping->phone) }}</dd>
+                                        <dt>Cím</dt><dd>{{ collect([$shipping->zipcode, $shipping->city, $shipping->address])->filter()->implode(', ') ?: '–' }}</dd>
+                                        @if($shipping->comment)
+                                            <dt>Megjegyzés</dt><dd>{{ $shipping->comment }}</dd>
+                                        @endif
+                                    </dl>
+                                @endforeach
+                            @else
+                                <p class="account-v6-muted">Még nincs megadott szállítási cím.</p>
+                            @endif
+                        </section>
                     </div>
 
-                    <div class="row gy-4">
-                        {{-- Számlázási adatok --}}
-                        <div class="col-12 col-md-6">
-                            <div class="account-v6-subpanel">
-                                <h6 class="text-muted mb-3">📄 Számlázási adatok</h6>
-                                <div class="account-v6-data-card">
-                                    <p><strong>Cégnév:</strong> {{ auth()->user()->user_invoice->company_name ?? '-' }}</p>
-                                    <p><strong>Ország:</strong> {{ auth()->user()->user_invoice->country ?? '-' }}</p>
-                                    <p><strong>Megye:</strong> {{ auth()->user()->user_invoice->state ?? '-' }}</p>
-                                    <p><strong>Cím:</strong>
-                                        <address class="mb-0">
-                                            {{ auth()->user()->user_invoice->zipcode ?? '-' }},
-                                            {{ auth()->user()->user_invoice->city ?? '-' }},
-                                            {{ auth()->user()->user_invoice->address ?? '-' }}
-                                        </address>
-                                    </p>
-                                    <p><strong>Adószám:</strong> {{ auth()->user()->user_invoice->vatnumber ?? '-' }}</p>
-                                </div>
-                            </div>
+                    <section class="account-v6-card" aria-labelledby="account-orders-title">
+                        <div class="account-v6-card__head">
+                            <h2 id="account-orders-title">Legutóbbi rendelések</h2>
+                            <a class="v6-button v6-button--small v6-button--outline" href="{{ route('account.orders') }}">Összes rendelés</a>
                         </div>
-
-                        {{-- Kiszállítási adatok --}}
-                    <div class="col-12 col-md-6">
-                        <div class="account-v6-subpanel">
-                            <h6 class="text-muted mb-3">🚚 Kiszállítási címek</h6>
-
-                            {{-- Select mező --}}
-                            <div class="mb-3">
-                                <label for="shipping-select" class="form-label">Válassz szállítási címet</label>
-                                <select id="shipping-select" class="form-select">
-                                    @foreach(auth()->user()->user_shipping ?? [] as $index => $shipping)
-                                        <option 
-                                            value="shipping-{{ $shipping->id }}" 
-                                            @if($loop->first) selected @endif
-                                        >
-                                            {{ $shipping->zipcode }}, {{ $shipping->city }} {{ $shipping->address }}
-                                        </option>
+                        @if($recentOrders->isNotEmpty())
+                            <div class="table-responsive">
+                                <table class="account-v6-table account-v6-recent-orders">
+                                    <thead><tr><th>Rendelésszám</th><th>Dátum</th><th>Nettó összeg</th><th>Státusz</th><th><span class="sr-only">Művelet</span></th></tr></thead>
+                                    <tbody>
+                                    @foreach($recentOrders as $order)
+                                        <tr>
+                                            <td><a class="account-v6-order-link" href="{{ route('account.details', $order->id) }}">{{ $order->displayNumber() }}</a></td>
+                                            <td>{{ optional($order->created_at)->format('Y. m. d.') }}</td>
+                                            <td>{{ $order->is_direct_shipping ? 'Árazatlan' : number_format($order->subtotal_net ?: $order->total, 0, ',', ' ').' Ft' }}</td>
+                                            <td><span class="v6-status {{ $statusClass($order->status) }}">{{ $order->status }}</span></td>
+                                            <td class="account-v6-table__action"><a href="{{ route('account.details', $order->id) }}">Részletek</a></td>
+                                        </tr>
                                     @endforeach
-                                </select>
+                                    </tbody>
+                                </table>
                             </div>
+                        @else
+                            <p class="account-v6-muted">Még nincs rendelés.</p>
+                        @endif
+                    </section>
 
-                            {{-- Kártyák --}}
-                            @forelse(auth()->user()->user_shipping ?? collect() as $shipping)
-                                <div 
-                                    class="shipping-card account-v6-data-card"
-                                    id="shipping-{{ $shipping->id }}" style="{{ $loop->first ? '' : 'display: none;' }}">
-                                    
-
-                                    <p><strong>Átvevő neve:</strong> {{ $shipping->receiver }}</p>
-                                    <p><strong>Telefonszám:</strong> {{ $shipping->phone }}</p>
-                                    <p><strong>Cím:</strong>
-                                        <address class="mb-0">
-                                            {{ $shipping->zipcode }},
-                                            {{ $shipping->city }},
-                                            {{ $shipping->address }}
-                                        </address>
-                                    </p>
-                                    @if($shipping->comment)
-                                        <p><strong>Megjegyzés:</strong> {{ $shipping->comment }}</p>
-                                    @endif
-                                </div>
-                            @empty
-                                <p class="text-muted">Nincs megadott szállítási cím.</p>
-                            @endforelse
+                    <section class="account-v6-card account-v6-card--inline" aria-labelledby="account-favorites-title">
+                        <div>
+                            <h2 id="account-favorites-title">Kedvencek</h2>
+                            <p class="account-v6-muted">Mentett termékek: <strong>{{ $favoriteProducts->count() }}</strong></p>
                         </div>
-                    </div>
-                    </div>
-                    <div class="text-center mt-4">
-                        <a class="v6-button v6-button--primary" href="{{ route('account.modify') }}">Adatok szerkesztése</a>
-                    </div>
-
-                    <div class="row g-3 mt-4">
-                        <div class="col-lg-7">
-                            <div class="account-v6-subpanel">
-                                <div class="d-flex justify-content-between align-items-center mb-2"><h3 class="h5 mb-0">Legutóbbi rendelések</h3><a href="{{ route('account.orders') }}">Összes rendelés</a></div>
-                                @forelse($recentOrders as $order)
-                                    <div class="d-flex justify-content-between border-top py-2"><span>{{ $order->displayNumber() }}</span><span>{{ $order->status }}</span></div>
-                                @empty<p class="text-muted mb-0">Még nincs rendelés.</p>@endforelse
-                            </div>
-                        </div>
-                        <div class="col-lg-5">
-                            <div class="account-v6-subpanel"><div class="d-flex justify-content-between align-items-center mb-2"><h3 class="h5 mb-0">Kedvencek</h3><a href="{{ route('account.favorites') }}">Megnyitás</a></div><p class="mb-0">Mentett termékek: <strong>{{ $favoriteProducts->count() }}</strong></p></div>
-                        </div>
-                    </div>
-                </div> {{-- fehér doboz vége --}}
+                        <a class="v6-button v6-button--small v6-button--outline" href="{{ route('account.favorites') }}">Megnyitás</a>
+                    </section>
+                </div>
             </div>
         </div>
     </div>
@@ -109,21 +122,12 @@
 <script>
     document.addEventListener('DOMContentLoaded', function () {
         const select = document.getElementById('shipping-select');
-        const cards = document.querySelectorAll('.shipping-card');
-
+        if (!select) return;
         select.addEventListener('change', function () {
-            const selectedId = this.value;
-            cards.forEach(card => {
-                if (card.id === selectedId) {
-                    card.style.display = 'block';
-                } else {
-                    card.style.display = 'none';
-                }
+            document.querySelectorAll('.shipping-card').forEach(function (card) {
+                card.hidden = card.id !== select.value;
             });
         });
     });
 </script>
-
-
-
 @endsection

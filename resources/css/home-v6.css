@@ -46,7 +46,9 @@
 .home-v6-hero__note span, .home-v6-hero__note small { color: #aeb8bd; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
 .home-v6-hero-image { background: #111820; }
 .home-v6-hero-image a, .home-v6-hero-image picture { display: block; }
-.home-v6-hero-image img { display: block; width: 100%; height: auto; max-width: 1920px; margin: 0 auto; }
+.home-v6-hero-image picture { display: flex; justify-content: center; }
+.home-v6-hero-image img { display: block; width: auto; max-width: 100%; height: auto; max-height: 560px; margin: 0 auto; object-fit: contain; }
+@media (max-width: 640px) { .home-v6-hero-image img { max-height: 600px; } }
 .home-v6-hero__note strong { font-size: 22px; line-height: 1.15; }
 .home-v6-floating-banner { position: fixed; right: 18px; bottom: 82px; z-index: 25; width: 170px; border: 1px solid var(--eb-line); border-radius: 8px; background: #fff; box-shadow: var(--eb-shadow); overflow: hidden; }
 .home-v6-floating-banner a { display: grid; color: var(--eb-ink); text-decoration: none; }
@@ -452,3 +454,43 @@
 @media (max-width: 760px) { .shop-v6-view-note { max-width: none; text-align: left; } .shop-v6-list-filters { grid-template-columns: 1fr; } .quick-list-item { grid-template-columns: 58px minmax(0, 1fr); gap: 12px; } .quick-list-item__image { width: 58px; height: 58px; } .quick-list-item__controls { grid-column: 1 / -1; justify-content: start; } .quick-list-item__guest { text-align: left; } .account-v6-sidebar { position: static; } .account-v6-toolbar { align-items: stretch; flex-direction: column; } .account-v6-filter { display: grid; grid-template-columns: 1fr 1fr; } .account-v6-filter input, .account-v6-filter select, .account-v6-filter .v6-button { width: 100%; } .account-v6-product-grid { grid-template-columns: 1fr; } .account-v6-panel { padding: 18px; } }
 @media (max-width: 640px) { .home-v6-cart-preview { position: fixed; top: 142px; right: 16px; } .m20-offers-page .m20-offer__products { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 480px) { .account-v6-filter { grid-template-columns: 1fr; } .account-v6-table { min-width: 680px; } }
+
+/* Partnerfiók: oldalsáv + tartalom rács, áttekintő kártyák */
+.account-v6-content { padding-block: 36px 56px; }
+.account-v6-content .row:has(> [class*="col-"] > .account-v6-sidebar) { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 24px; align-items: start; }
+.account-v6-content .row:has(> [class*="col-"] > .account-v6-sidebar) > [class*="col-"] { flex: none; width: auto; max-width: none; min-width: 0; }
+.account-v6-nav a[aria-current="page"] { box-shadow: inset 3px 0 0 var(--eb-red); }
+.account-v6-overview { display: grid; gap: 20px; min-width: 0; }
+.account-v6-overview .account-v6-heading { margin-bottom: 4px; }
+.account-v6-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.account-v6-card { min-width: 0; padding: 22px; border: 1px solid var(--eb-line); border-radius: 8px; background: #fff; box-shadow: 0 1px 2px rgb(16 24 40 / 4%); }
+.account-v6-card__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--eb-line); }
+.account-v6-card h2 { margin: 0; font-size: 17px; line-height: 1.25; }
+.account-v6-card--inline { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.account-v6-card--inline p { margin: 4px 0 0; }
+.account-v6-dl { display: grid; grid-template-columns: minmax(96px, max-content) minmax(0, 1fr); gap: 10px 18px; margin: 0; font-size: 14px; }
+.account-v6-dl[hidden] { display: none; }
+.account-v6-dl dt { color: var(--eb-muted); font-weight: 600; }
+.account-v6-dl dd { margin: 0; color: var(--eb-ink); overflow-wrap: anywhere; }
+.account-v6-select { display: grid; gap: 6px; margin-bottom: 16px; color: var(--eb-muted); font-size: 12px; font-weight: 700; }
+.account-v6-select select { width: 100%; min-height: 40px; padding: 8px 10px; border: 1px solid var(--eb-line); border-radius: 6px; background: #fff; color: var(--eb-ink); font: inherit; font-size: 14px; font-weight: 400; }
+.account-v6-recent-orders { min-width: 0 !important; }
+.account-v6-recent-orders td, .account-v6-recent-orders th { white-space: nowrap; }
+.account-v6-table__action { text-align: right !important; }
+.account-v6-order-link { color: var(--eb-ink); text-decoration: none; }
+.account-v6-order-link:hover { color: var(--eb-red); }
+.account-v6-table__action a { color: var(--eb-red); font-weight: 700; text-decoration: none; }
+@media (max-width: 900px) {
+  .account-v6-content .row:has(> [class*="col-"] > .account-v6-sidebar) { grid-template-columns: minmax(0, 1fr); }
+  .account-v6-sidebar { position: static; }
+  .account-v6-nav { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+  .account-v6-cards { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .account-v6-content { padding-block: 20px 40px; }
+  .account-v6-card { padding: 16px; }
+  .account-v6-recent-orders th:nth-child(2), .account-v6-recent-orders td:nth-child(2), .account-v6-recent-orders th:nth-child(3), .account-v6-recent-orders td:nth-child(3), .account-v6-recent-orders th:nth-child(5), .account-v6-recent-orders td:nth-child(5) { display: none; }
+  .account-v6-recent-orders td, .account-v6-recent-orders th { padding: 11px 6px; }
+  .account-v6-dl { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .account-v6-dl dd { margin-bottom: 10px; }
+}
