@@ -457,3 +457,17 @@ body.v6-body a { color: inherit; }
     .v6-dashboard-columns { grid-template-columns: 1fr; }
     .eb-consent__inner { align-items: stretch; flex-direction: column; }
 }
+
+/* Egyszeri „Megújultunk” ablak */
+.eb-welcome { position: fixed; z-index: 90; inset: 0; display: grid; place-items: center; padding: 16px; }
+.eb-welcome[hidden] { display: none; }
+.eb-welcome__backdrop { position: absolute; inset: 0; background: rgb(17 24 32 / 62%); }
+.eb-welcome__dialog { position: relative; width: min(100%, 480px); padding: 28px; border-top: 4px solid var(--eb-red); border-radius: 8px; background: #fff; color: var(--eb-ink); box-shadow: 0 24px 60px rgb(0 0 0 / 28%); }
+.eb-welcome__dialog .v6-eyebrow { color: var(--eb-red); }
+.eb-welcome__dialog h2 { margin: 0 0 12px; font-size: 22px; line-height: 1.2; }
+.eb-welcome__dialog p { margin: 0 0 12px; color: var(--eb-muted); font-size: 15px; line-height: 1.55; }
+.eb-welcome__contact { display: flex; flex-wrap: wrap; gap: 6px; font-size: 14px !important; }
+.eb-welcome__contact a { color: var(--eb-ink); font-weight: 700; }
+.eb-welcome__dialog .v6-button { width: 100%; margin-top: 8px; }
+html.eb-welcome-open { overflow: hidden; }
+@media (max-width: 480px) { .eb-welcome__dialog { padding: 22px 18px; } .eb-welcome__dialog h2 { font-size: 19px; } }

@@ -14,5 +14,6 @@
     <main id="main-content" class="account-v6-page legacy-v6-page">@yield('content')</main>
     @include('components.home-v6.footer')
     @include('components.consent')
+    @include('components.welcome-notice')
 </body>
 </html>

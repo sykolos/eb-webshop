@@ -30,6 +30,7 @@ final class OrderManagementService
                     $searchQuery
                         ->where('order_number', 'like', '%'.$search.'%')
                         ->orWhere('id', is_numeric($search) ? (int) $search : -1)
+                        ->orWhere(fn ($legacy) => $legacy->whereNull('order_number')->where('id', Order::legacyIdFromNumber($search) ?? -1))
                         ->orWhere('email', 'like', '%'.$search.'%')
                         ->orWhereHas('user', fn ($userQuery) => $userQuery->where('name', 'like', '%'.$search.'%'))
                         ->orWhereHas('user.user_invoice', fn ($invoiceQuery) => $invoiceQuery->where('company_name', 'like', '%'.$search.'%'));

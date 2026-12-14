@@ -83,7 +83,7 @@ final class AdminTransferQueryService
         $query->when(filled($filters['search'] ?? null), function ($q) use ($filters): void {
             $value = trim($filters['search']);
             $q->where(function ($nested) use ($value): void {
-                $nested->where('order_number', 'like', '%'.$value.'%')->orWhere('email', 'like', '%'.$value.'%')->orWhereHas('user', fn ($u) => $u->where('name', 'like', '%'.$value.'%'));
+                $nested->where('order_number', 'like', '%'.$value.'%')->orWhere(fn ($legacy) => $legacy->whereNull('order_number')->where('id', Order::legacyIdFromNumber($value) ?? -1))->orWhere('email', 'like', '%'.$value.'%')->orWhereHas('user', fn ($u) => $u->where('name', 'like', '%'.$value.'%'));
             });
         });
         $query->when(filled($filters['status'] ?? null), fn ($q) => $q->where('status', $filters['status']))

@@ -84,6 +84,14 @@ class Order extends Model
 
     public function displayNumber(): string
     {
-        return $this->order_number ?: 'EBR-LEGACY-'.$this->id;
+        // Orders from the old shop have no stored number; partners knew them
+        // as EBR-2025-{id}, so that is what they keep seeing (decision 2026-12-14).
+        return $this->order_number ?: 'EBR-2025-'.$this->id;
+    }
+
+    /** The id behind an old-shop number (EBR-2025-123, EBR-LEGACY-123), for searches. */
+    public static function legacyIdFromNumber(string $number): ?int
+    {
+        return preg_match('/^\s*EBR-(?:2025|LEGACY)-(\d+)\s*$/i', $number, $match) ? (int) $match[1] : null;
     }
 }

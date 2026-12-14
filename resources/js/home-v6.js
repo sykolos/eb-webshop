@@ -3,6 +3,7 @@ import '../css/v6.css';
 import '../css/home-v6.css';
 import './cart';
 import './tracking';
+import './welcome-notice';
 
 window.Alpine = Alpine;
 window.ElectroBusinessV6 = true;
