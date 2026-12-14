@@ -4,7 +4,8 @@
 @php
     $user = auth()->user();
     $invoice = $user->user_invoice;
-    $shippings = $user->user_shipping ?? collect();
+    // Complete addresses first, so an empty legacy row is not what partners see first.
+    $shippings = ($user->user_shipping ?? collect())->sortBy(fn ($s) => [$s->isComplete() ? 0 : 1, $s->is_default ? 0 : 1, $s->id])->values();
     $statusClass = fn (?string $status) => match ($status) {
         'kiszállítva', 'teljesítve' => 'v6-status--success',
         'függőben', 'feldolgozás' => 'v6-status--warning',
@@ -58,13 +59,16 @@
                                         <span>Cím kiválasztása ({{ $shippings->count() }} db)</span>
                                         <select id="shipping-select">
                                             @foreach($shippings as $shipping)
-                                                <option value="shipping-{{ $shipping->id }}" @selected($loop->first)>{{ $shipping->zipcode }} {{ $shipping->city }}, {{ $shipping->address }}</option>
+                                                <option value="shipping-{{ $shipping->id }}" @selected($loop->first)>{{ $shipping->isComplete() ? $shipping->zipcode.' '.$shipping->city.', '.$shipping->address : 'Hiányos cím' }}</option>
                                             @endforeach
                                         </select>
                                     </label>
                                 @endif
                                 @foreach($shippings as $shipping)
                                     <dl class="account-v6-dl shipping-card" id="shipping-{{ $shipping->id }}" @if(!$loop->first) hidden @endif>
+                                        @unless($shipping->isComplete())
+                                            <dt>Állapot</dt><dd><span class="v6-status v6-status--warning">Hiányos cím</span> Rendeléshez nem választható. <a href="{{ route('account.modify') }}">Kiegészítés</a></dd>
+                                        @endunless
                                         <dt>Átvevő</dt><dd>{{ $value($shipping->receiver) }}</dd>
                                         <dt>Telefon</dt><dd>{{ $value($shipping->phone) }}</dd>
                                         <dt>Cím</dt><dd>{{ collect([$shipping->zipcode, $shipping->city, $shipping->address])->filter()->implode(', ') ?: '–' }}</dd>

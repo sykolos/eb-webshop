@@ -36,6 +36,12 @@ class CheckoutService
                     ]);
                 }
 
+                if (!$shipping->isComplete()) {
+                    throw ValidationException::withMessages([
+                        'shipping_address_id' => 'A kiválasztott szállítási cím hiányos (cím, város vagy irányítószám nincs megadva). Kérjük, egészítse ki a Partnerfiók → Beállítások alatt, vagy válasszon másik címet.',
+                    ]);
+                }
+
                 $invoice = User_invoce::where('user_id', $user->id)->first();
                 foreach (['company_name', 'address', 'city', 'state', 'zipcode', 'country', 'vatnumber'] as $field) {
                     if (blank($invoice?->{$field})) {

@@ -23,6 +23,20 @@ class User_shipping extends Model
 
     protected $casts = ['is_default' => 'boolean'];
     
+    /** Fields an order needs from the address; old rows can be empty shells. */
+    public const REQUIRED_FIELDS = ['address', 'city', 'zipcode'];
+
+    public function isComplete(): bool
+    {
+        foreach (self::REQUIRED_FIELDS as $field) {
+            if (blank($this->{$field})) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     public function user(){
         return $this->belongsTo(User::class, 'user_id');
     }

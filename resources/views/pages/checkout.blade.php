@@ -34,16 +34,17 @@
                 <input type="hidden" name="checkout_token" value="{{ $checkout_token }}">
                 <div class="checkout-v6-panel-heading"><span class="v6-eyebrow">Véglegesítés</span><h2>Szállítás és fizetés</h2></div>
                 <label for="payment_method">Fizetési mód<select name="payment_method" id="payment_method" required><option value="0" @selected(old('payment_method', '0') === '0')>Átutalás</option><option value="1" @selected(old('payment_method') === '1')>Készpénz</option></select></label>
-                @if (auth()->user()->user_shipping->count())
-                    <label for="shipping_address_id">Szállítási cím<select name="shipping_address_id" id="shipping_address_id" required>@foreach(auth()->user()->user_shipping as $address)<option value="{{ $address->id }}" @selected((string) old('shipping_address_id', $user_s?->id) === (string) $address->id)>{{ $address->zipcode }} {{ $address->city }}, {{ $address->address }} ({{ $address->receiver }})</option>@endforeach</select></label>
+                @if ($addresses->isNotEmpty())
+                    <label for="shipping_address_id">Szállítási cím<select name="shipping_address_id" id="shipping_address_id" required>@foreach($addresses as $address)<option value="{{ $address->id }}" @selected((string) old('shipping_address_id', $user_s?->id) === (string) $address->id)>{{ $address->zipcode }} {{ $address->city }}, {{ $address->address }}@if($address->receiver) ({{ $address->receiver }})@endif</option>@endforeach</select></label>
+                    @if ($incomplete_addresses > 0)<p class="checkout-v6-hint">{{ $incomplete_addresses }} hiányos szállítási címed nem választható. <a href="{{ route('account.modify') }}">Kiegészítés</a></p>@endif
                 @else
-                    <div class="shop-v6-alert shop-v6-alert--warning">Nincs megadott szállítási címed. <a href="{{ route('shipping.create') }}">Adj hozzá egyet.</a></div>
+                    <div class="shop-v6-alert shop-v6-alert--warning">@if ($incomplete_addresses > 0)A szállítási címed hiányos (cím, város vagy irányítószám nincs megadva). <a href="{{ route('account.modify') }}">Egészítsd ki</a>, vagy <a href="{{ route('shipping.create') }}">adj hozzá új címet</a>.@else Nincs megadott szállítási címed. <a href="{{ route('shipping.create') }}">Adj hozzá egyet.</a>@endif</div>
                 @endif
                 <label class="checkout-v6-check"><input type="checkbox" name="is_direct_shipping" value="1" @checked(old('is_direct_shipping'))><span>Árazatlan szállító, közvetlen partneri szállítással</span></label>
                 <label for="note">Megjegyzés<textarea name="note" id="note" rows="4" maxlength="500">{{ old('note') }}</textarea></label>
                 <label class="checkout-v6-check"><input type="checkbox" id="terms" required><span>Elfogadom az <a href="{{ route('aszf') }}">ÁSZF-et</a> és az <a href="{{ route('adatkezelesi-nyilatkozat') }}">Adatkezelési nyilatkozatot</a>.</span></label>
                 @if ($summary['has_unavailable'])<div class="shop-v6-alert shop-v6-alert--warning">A nem elérhető tételeket távolítsd el a kosárból a rendelés előtt.</div>@endif
-                <button type="submit" class="v6-button v6-button--primary checkout-v6-submit" @disabled($summary['has_unavailable'] || !auth()->user()->user_shipping->count())>Rendelés leadása</button>
+                <button type="submit" class="v6-button v6-button--primary checkout-v6-submit" @disabled($summary['has_unavailable'] || $addresses->isEmpty())>Rendelés leadása</button>
             </form>
         </div>
     </div>
