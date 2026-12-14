@@ -63,6 +63,7 @@ class BannerAdminController extends Controller
     {
         $rules = [
             'slot' => ['required', 'in:hero,floating'],
+            'audience' => ['nullable', 'in:'.implode(',', array_keys(Banner::AUDIENCES))],
             'title' => ['nullable', 'string', 'max:191'],
             'alt_text' => ['required', 'string', 'max:191'],
             'link_url' => ['nullable', 'string', 'max:2048'],

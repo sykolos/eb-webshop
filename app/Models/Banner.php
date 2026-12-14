@@ -12,6 +12,9 @@ class Banner extends Model
 
     protected $guarded = [];
 
+    /** Who sees the banner: everyone, signed-in visitors (partners, admins) or signed-out visitors. */
+    public const AUDIENCES = ['all' => 'Mindenki', 'partner' => 'Csak belépett partner', 'guest' => 'Csak vendég'];
+
     protected $casts = [
         'is_published' => 'boolean',
         'starts_at' => 'datetime',
@@ -25,6 +28,16 @@ class Banner extends Model
             ->where(fn (Builder $part) => $part->whereNull('starts_at')->orWhere('starts_at', '<=', now()))
             ->where(fn (Builder $part) => $part->whereNull('ends_at')->orWhere('ends_at', '>=', now()))
             ->orderBy('sort_order')->orderByDesc('id');
+    }
+
+    public function scopeVisibleTo(Builder $query, bool $signedIn): Builder
+    {
+        return $query->whereIn('audience', ['all', $signedIn ? 'partner' : 'guest']);
+    }
+
+    public function audienceLabel(): string
+    {
+        return self::AUDIENCES[$this->audience ?? 'all'] ?? self::AUDIENCES['all'];
     }
 
     public function imagePath(string $device): ?string

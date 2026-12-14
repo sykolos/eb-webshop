@@ -23,7 +23,7 @@
             <h1>{{ $hero?->title ?: 'Biztos kapcsolat. Erős alapok.' }}</h1>
             <p>Villamossági alapanyagok szakembereknek, stabil elérhetőséggel és személyre szabott partnerárakkal.</p>
             <div class="home-v6-hero__actions">
-                <a class="v6-button v6-button--primary" href="{{ route('orderpage') }}">Termékek böngészése <span aria-hidden="true">→</span></a>
+                <a class="v6-button v6-button--primary" href="{{ $hero?->link_url ?: route('orderpage') }}">{{ $hero?->link_label ?: 'Termékek böngészése' }} <span aria-hidden="true">→</span></a>
                 @guest
                     <a class="v6-button home-v6-button--ghost" href="{{ route('register') }}">Partner leszek</a>
                 @else
