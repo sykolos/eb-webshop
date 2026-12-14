@@ -11,11 +11,10 @@
         @endif
     </div>
     <nav class="account-v6-nav" aria-label="Partnerfiók navigáció">
-        <a href="{{ route('account') }}">Áttekintés</a>
-        <a href="{{ route('account.orders') }}">Rendeléseim</a>
-        <a href="{{ route('account.userinfo') }}">Cégadatok</a>
-        <a href="{{ route('account.favorites') }}">Kedvencek</a>
-        <a href="{{ route('account.modify') }}">Beállítások</a>
-        <a href="{{ route('account.tickets') }}">Ügyfélszolgálat</a>
+        <a href="{{ route('account') }}" @if(request()->routeIs('account')) aria-current="page" @endif>Áttekintés</a>
+        <a href="{{ route('account.orders') }}" @if(request()->routeIs('account.orders', 'account.details')) aria-current="page" @endif>Rendeléseim</a>
+        <a href="{{ route('account.favorites') }}" @if(request()->routeIs('account.favorites')) aria-current="page" @endif>Kedvencek</a>
+        <a href="{{ route('account.modify') }}" @if(request()->routeIs('account.modify', 'account.shipping.*')) aria-current="page" @endif>Beállítások</a>
+        <a href="{{ route('account.tickets') }}" @if(request()->routeIs('account.tickets*')) aria-current="page" @endif>Ügyfélszolgálat</a>
     </nav>
 </aside>
