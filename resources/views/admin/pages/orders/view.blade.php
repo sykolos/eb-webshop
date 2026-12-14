@@ -1,11 +1,11 @@
 @extends('layouts.admin')
-@section('title','Rendelés #'.$order->id)
+@section('title','Rendelés '.$order->displayNumber())
 @section('content')
-<div class="page-title">Rendelés # {{$order->id}}</div>
+<div class="page-title">Rendelés {{$order->displayNumber()}}</div>
 <div class="container">
     <div class="row">
         <div class="col-12">
-            <a href="{{ session('orders_filter_url', route('adminpanel.orders')) }}" class="btn btn-secondary mb-3">
+            <a href="{{ session('orders_filter_url', route('adminpanel.orders')) }}" class="btn btn-secondary mb-3 text-nowrap">
     ← Vissza a listához
 </a>
             <div class="card">
@@ -19,14 +19,14 @@
                             <tbody>
                                 <tr>
                                     <td>Rendelés száma:</td>
-                                    <td>{{$order->id}}</td>
+                                    <td>{{$order->displayNumber()}}</td>
                                 </tr>
                                 <tr>
                                     <td>Sátusz</td>
                                     <td>
                                         <form action="{{route('adminpanel.orders.status.update', $order->id)}}" method="POST" class="d-flex flex-column flex-md-row gap-2">
                                         @csrf
-                                        <select name="status" id="form-control" style="text-align: center">
+                                        <select name="status" id="orderStatusSelect" class="form-select">
                                             @foreach ($states as $status)
                                                 <option value="{{$status}}" @if($order->status==$status) selected @endif>{{$status}}</option>
                                             @endforeach
@@ -95,4 +95,5 @@
         </div>
     </div>
 </div>
+
 @endsection

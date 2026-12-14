@@ -47,7 +47,7 @@
 @isset($actionText)
 <x-slot:subcopy>
 
-    "Ha problémába ütközik a "Hitelesítés" gombra kattintva, másolja ki és illessze be az alábbi URL-t a böngészőbe:'
+Ha a „{{ $actionText }}” gomb nem működik, másold ki és illeszd be az alábbi címet a böngésződbe:
 <span class="break-all">[{{ $displayableActionUrl }}]({{ $actionUrl }})</span>
 </x-slot:subcopy>
 @endisset

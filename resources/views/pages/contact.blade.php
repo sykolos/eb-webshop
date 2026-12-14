@@ -18,7 +18,7 @@
                             <div class="feature bg-primary bg-gradient text-white rounded-3 mb-3"><i class="bi bi-geo-alt"></i></div>
                         </div>
                         <div class="text">
-                        <p><span>Telephely:</span><br> 2600 Vác,<br> Zrínyi Miklós utca 42/b</p>
+                        <p><span>Telephely:</span><br> 2600 Vác,<br> Naszály út 18</p>
                         </div>
                     </div>
                 </div>

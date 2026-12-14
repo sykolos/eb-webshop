@@ -9,39 +9,72 @@ use App\Models\User_invoce;
 use App\Models\User_shipping;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use App\Models\RecommendedProduct;
-use Illuminate\Support\Facades\Mail;
-use App\Mail\ContactFormMail;
 use App\Http\Controllers\ProductRecommend;
+use App\Services\CategoryTreeService;
+use App\Services\FilterCatalogService;
+use App\Services\PricingService;
+use App\Services\CartService;
+use App\Jobs\SendContactMessage;
+use App\Services\BannerService;
+use App\Services\OfferService;
 
 class PagesController extends Controller
 {
     //home
-    public function home()
+    public function home(PricingService $pricing, BannerService $banners, OfferService $offers)
     {
-        $highlighted = RecommendedProduct::with([
+        $highlighted = RecommendedProduct::query()->orderBy('sort_order')->orderBy('id')->with([
             'product' => function ($query) {
-                $query->select('id', 'title', 'serial_number', 'price', 'unit_id', 'image');
+                $query->published()->select('id', 'title', 'serial_number', 'price', 'unit_id', 'category_id', 'image', 'slug', 'availability_status');
             },
-            'product.product_unit:id,id,measure'
+            'product.product_unit:id,id,measure',
+            'product.media',
+            'product.category:id,name'
         ])->get();
 
         $recommend = new ProductRecommend();
 
         $latestProducts = $recommend->latestProductsRaw();
 
+        if (auth()->check()) {
+            $homeProducts = $highlighted->pluck('product')->filter()->merge($latestProducts);
+            $priceMap = $pricing->priceMany($homeProducts, auth()->id());
+
+            $homeProducts->each(function (Products $product) use ($priceMap) {
+                $product->setAttribute('pricing', $priceMap[(int) $product->id] ?? null);
+            });
+        }
+
         $topCategories = $recommend->topCategoriesRaw(); // ezt is hozzuk létre
+        $activeOffers = $offers->active();
         foreach ($latestProducts as $i => $product) {
             if (!$product->id) {
                 dd("HIBA: $i. terméknek nincs ID-je", $product->toArray());
             }
         }
-        return view('pages.home', compact('highlighted', 'latestProducts', 'topCategories'));
+        return view('pages.home-v6', compact('highlighted', 'latestProducts', 'topCategories', 'banners', 'activeOffers'));
+    }
+
+    public function offers(OfferService $offers, PricingService $pricing)
+    {
+        $activeOffers = $offers->active();
+        foreach ($activeOffers as $offer) {
+            $products = $offers->productsFor($offer);
+            if (auth()->check()) {
+                $priceMap = $pricing->priceMany($products, auth()->id());
+                $products->each(fn (Products $product) => $product->setAttribute('pricing', $priceMap[(int) $product->id] ?? null));
+            }
+            $offer->setRelation('displayProducts', $products);
+        }
+
+        return view('pages.m20.offers', compact('activeOffers'));
     }
 
 
     //cart
-    public function cart() {
+    public function cart(CartService $carts) {
         
         $user = auth()->user();
 
@@ -70,12 +103,16 @@ class PagesController extends Controller
             return view('pages/no-cart');
         }
 
-        // Minden OK
-        return view('pages/cart');
+        $lines = $carts->lines($user);
+
+        return view('pages/cart', [
+            'lines' => $lines,
+            'summary' => $carts->summary($user, $lines),
+        ]);
     }
 
     public function contact(){
-        return view('pages.contact');
+        return view('pages.m14.contact');
     }
     public function sendContact(Request $request)
     {
@@ -83,11 +120,23 @@ class PagesController extends Controller
             'name' => 'required|string|max:255',
             'email' => 'required|email',
             'phone' => 'nullable|string|max:50',
-            'message' => 'required|string',
+            'message' => 'required|string|max:5000',
+            'subject' => 'nullable|string|max:191',
+            'website' => 'nullable|string|max:0',
         ]);
 
-        Mail::to('info@electrobusiness.hu')
-            ->send(new ContactFormMail($data));
+        try {
+            SendContactMessage::dispatch($data)->afterCommit();
+        } catch (\Throwable $exception) {
+            \Illuminate\Support\Facades\Log::error('Contact message could not be sent.', [
+                'exception' => $exception::class,
+                'message' => mb_substr($exception->getMessage(), 0, 500),
+            ]);
+
+            return back()->withInput()->withErrors([
+                'message' => 'Az üzenet küldése most nem sikerült. Kérjük, próbáld újra később, vagy hívj minket telefonon.',
+            ]);
+        }
 
         return back()->with('success', 'Üzenetedet sikeresen elküldtük!');
     }
@@ -98,30 +147,44 @@ class PagesController extends Controller
             return view('pages.components.account.userinfo');        
     }
     public function impresszum(){
-        return view('pages.impresszum');
+        return view('pages.m14.info', ['slug' => 'impresszum']);
     }
     public function aszf(){
-        return view('pages.aszf');
+        return view('pages.m14.info', ['slug' => 'aszf']);
     }
     public function gyik(){
-        return view('pages.gyik');
+        return view('pages.m14.info', ['slug' => 'gyik']);
     }
     public function any(){
-        return view('pages.any');
+        return view('pages.m14.info', ['slug' => 'adatkezeles']);
     }
     public function eny(){
-        return view('pages.eny');
+        return view('pages.m14.info', ['slug' => 'elallas']);
     }
-    public function checkout(){
+    public function checkout(CartService $carts){
         $id=auth()->user()->id;
         $user_s=User_shipping::where('user_id','=',$id)->first();
         $user_i=User_invoce::where('user_id','=',$id)->first();
-        echo view('pages/checkout',['user_s'=>$user_s,'user_i'=>$user_i]);
+        $lines = $carts->lines(auth()->user());
+        if ($lines === []) {
+            return redirect()->route('cart')->with('error', 'A kosarad üres.');
+        }
+        $checkout_token = session()->get('checkout_token') ?: (string) Str::uuid();
+        session()->put('checkout_token', $checkout_token);
+        return view('pages/checkout', [
+            'user_s' => $user_s,
+            'user_i' => $user_i,
+            'checkout_token' => $checkout_token,
+            'lines' => $lines,
+            'summary' => $carts->summary(auth()->user(), $lines),
+        ]);
     }
     
-    public function orderpage(Request $request)
+    public function orderpage(Request $request, CategoryTreeService $tree, FilterCatalogService $filters, PricingService $pricing)
     {
-        $query = Products::with('category', 'product_unit', 'special_prices');
+        $request->validate(self::catalogQueryRules());
+        $query = Products::published()->with('category', 'product_unit', 'media');
+        $activeCategory = $this->resolveShopCategory($request->get('category'));
 
         // KIEMELT TERMÉKEK
         if ($request->get('category') === 'highlighted') {
@@ -146,19 +209,33 @@ class PagesController extends Controller
             }
         }
 
-        elseif ($request->filled('category')) {
-            $query->where('category_id', $request->category);
+        elseif ($activeCategory) {
+                $query->whereIn('category_id', $tree->categoryAndDescendantIds((int) $activeCategory->id));
         }
 
         if ($request->filled('search')) {
             $query->where(function ($q) use ($request) {
-                $q->where('title', 'like', "%{$request->search}%")
-                ->orWhere('description', 'like', "%{$request->search}%");
+                $term = '%'.self::escapeLike((string) $request->search).'%';
+                $q->where('title', 'like', $term)
+                ->orWhere('serial_number', 'like', $term)
+                ->orWhere('manufacturer', 'like', $term)
+                ->orWhere('description', 'like', $term);
             });
         }
 
+        if (in_array($request->get('availability'), Products::availabilityStatuses(), true)) {
+            $query->where('availability_status', $request->get('availability'));
+        }
+
+        foreach ((array) $request->get('filter', []) as $valueIds) {
+            $valueIds = array_values(array_filter(array_map('intval', (array) $valueIds)));
+            if ($valueIds !== []) {
+                $query->whereHas('filterValues', fn ($filterQuery) => $filterQuery->whereIn('filter_values.id', $valueIds));
+            }
+        }
+
        
-        $categoryId = $request->category;
+        $categoryId = $activeCategory?->id ?? $request->category;
 
         if ($categoryId == 11 && $request->filled('kapcsolo')) {
             $query->where(function ($q) use ($request) {
@@ -236,7 +313,7 @@ class PagesController extends Controller
         if ($categoryId == 12 && $request->filled('hossz')) {
             $query->where(function ($q) use ($request) {
                 foreach ((array) $request->hossz as $value) {
-                    $q->orWhere('title', 'like', "%{$value}%");
+                    $q->orWhere('title', 'like', '%'.self::escapeLike((string) $value).'%');
                 }
             });
         }
@@ -259,13 +336,18 @@ class PagesController extends Controller
         }
 
         $products = $query->paginate(12)->onEachSide(0)->appends($request->query());
-        $categories = Category::all();
+        $this->attachPricing($products, $pricing);
+        $categories = $tree->flatten($tree->roots(true));
+        $filterDefinitions = $filters->definitionsForCategory($activeCategory);
+        $breadcrumbs = $this->shopBreadcrumbs($activeCategory);
+        $viewMode = $request->get('view', session('shop_view', 'normal'));
 
-        return view('pages.orderpage', compact('products', 'categories'));
+        return view('pages.orderpage', compact('products', 'categories', 'filterDefinitions', 'activeCategory', 'breadcrumbs', 'viewMode'));
     }
-    public function quickProductsAjax(Request $request)
+    public function quickProductsAjax(Request $request, CategoryTreeService $tree, PricingService $pricing)
     {
-        $query = Products::with('product_unit');
+        $request->validate(self::catalogQueryRules());
+        $query = Products::published()->with('product_unit', 'media');
 
         // Kiemelt termékek
         if ($request->get('category') === 'highlighted') {
@@ -285,14 +367,16 @@ class PagesController extends Controller
 
         // Normál kategória ID
         elseif ($request->filled('category')) {
-            $query->where('category_id', $request->category);
+            $query->whereIn('category_id', $tree->categoryAndDescendantIds((int) $request->category));
         }
 
         // Keresés
         if ($request->filled('search')) {
             $query->where(function ($q) use ($request) {
-                $q->where('title', 'like', "%{$request->search}%")
-                ->orWhere('description', 'like', "%{$request->search}%");
+                $term = '%'.self::escapeLike((string) $request->search).'%';
+                $q->where('title', 'like', $term)
+                ->orWhere('serial_number', 'like', $term)
+                ->orWhere('description', 'like', $term);
             });
         }
 
@@ -301,6 +385,7 @@ class PagesController extends Controller
                         ->paginate(12)
                         ->onEachSide(0)
                         ->appends($request->all());
+        $this->attachPricing($products, $pricing);
 
         // HTML + lapozás
         $html = view('pages.components.shop.partials.quick-product-boxes', compact('products'))->render();
@@ -335,13 +420,17 @@ class PagesController extends Controller
         return "Sikeres megrendelés!";
     }
     
-    public function product($id)
+    public function product($id, PricingService $pricing)
     {
-        $product = Products::with(['category', 'product_unit', 'special_prices'])->findOrFail($id);
+        $product = Products::published()->with([
+            'category', 'product_unit', 'media', 'filterValues.definition',
+        ])->findOrFail($id);
+        $this->attachPricing(collect([$product]), $pricing);
         $unit = $product->product_unit;
 
         $recommendController = new \App\Http\Controllers\ProductRecommend();
         $similar = $recommendController->getSimilarProductsRaw($product->id);
+        $this->attachPricing($similar, $pricing);
 
         return view('pages.product', [
             'product' => $product,
@@ -350,22 +439,113 @@ class PagesController extends Controller
         ]);
     }
 
+    public function productBySlug(string $slug, PricingService $pricing)
+    {
+        $product = Products::published()->where('slug', $slug)->firstOrFail();
+
+        return $this->product($product->id, $pricing);
+    }
+
     public function search(Request $request){
         $request->validate(
-            ['query'=>'required|min:3']
+            ['query'=>'required|string|min:3|max:100']
         );
 
         $query=$request->input('query');
 
-        $products=Products::where('title','like',"%$query%")->orWhere('serial_number','like',"%$query%")->get();
-        if(request()->category){
-            $categories=Category::all();
-            
-        }
-        else{$categories=Category::all();
+        return redirect()->route('orderpage', ['search' => $query]);
+    }
+
+    public function autocomplete(Request $request)
+    {
+        $query = trim(is_string($request->get('q')) ? $request->get('q') : '');
+        if (mb_strlen($query) < 2 || mb_strlen($query) > 100) {
+            return response()->json(['results' => []]);
         }
 
-        return view('pages/search-result',['products'=>$products,'categories'=>$categories]);
+        $results = Products::published()
+            ->where(fn ($builder) => $builder
+                ->where('title', 'like', '%'.self::escapeLike($query).'%')
+                ->orWhere('serial_number', 'like', '%'.self::escapeLike($query).'%'))
+            ->orderByRaw('CASE WHEN serial_number LIKE ? THEN 0 ELSE 1 END', [self::escapeLike($query).'%'])
+            ->orderBy('title')
+            ->limit(8)
+            ->get(['id', 'slug', 'title', 'serial_number', 'image'])
+            ->map(fn (Products $product) => [
+                'id' => $product->id,
+                'title' => $product->title,
+                'serial_number' => $product->serial_number,
+                'image' => $product->image,
+                'url' => $product->slug
+                    ? route('product.slug', $product->slug)
+                    : route('product', $product->id),
+            ]);
+
+        return response()->json(['results' => $results]);
+    }
+
+    public function quickOrder(Request $request)
+    {
+        return redirect()->route('orderpage', ['view' => 'quick']);
+    }
+
+    private function resolveShopCategory(mixed $value): ?Category
+    {
+        if (!$value || in_array($value, ['latest', 'highlighted'], true)) {
+            return null;
+        }
+
+        return is_numeric($value)
+            ? Category::query()->active()->find((int) $value)
+            : Category::query()->active()->where('slug', $value)->first();
+    }
+
+    private function shopBreadcrumbs(?Category $category): array
+    {
+        if (!$category) {
+            return [];
+        }
+
+        $categories = Category::whereIn('id', app(CategoryTreeService::class)->ancestorIds($category->id))
+            ->get()->keyBy('id');
+
+        return collect(app(CategoryTreeService::class)->ancestorIds($category->id))
+            ->reverse()
+            ->map(fn ($id) => $categories->get($id))
+            ->filter()
+            ->values()
+            ->all();
+    }
+
+    private function attachPricing(iterable $products, PricingService $pricing): void
+    {
+        if (!auth()->check()) {
+            return;
+        }
+
+        $collection = method_exists($products, 'getCollection')
+            ? $products->getCollection()
+            : collect($products);
+        $priceMap = $pricing->priceMany($collection, auth()->id());
+
+        $collection->each(function (Products $product) use ($priceMap) {
+            $product->setAttribute('pricing', $priceMap[(int) $product->id] ?? null);
+        });
+    }
+
+    /** Catalog query parameters: scalar, bounded search terms (arrays caused 500s). */
+    private static function catalogQueryRules(): array
+    {
+        return [
+            'search' => ['nullable', 'string', 'max:100'],
+            'hossz' => ['nullable', 'array', 'max:20'],
+            'hossz.*' => ['nullable', 'string', 'max:50'],
+        ];
+    }
+
+    /** Treat %, _ and \ in user input literally inside LIKE patterns. */
+    private static function escapeLike(string $value): string
+    {
+        return str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $value);
     }
 }
-

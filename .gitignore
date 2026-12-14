@@ -5,26 +5,28 @@
 /storage/*.key
 .env
 .env.*
-.phpunit.result.cache
-Homestead.yaml
-Homestead.json
-
-# Docker
-docker-compose.override.yml
-.env.docker
-.DS_Store
+!.env.example
+!.env.staging.example
+/.agents/**/__pycache__/
+/.codex-inspect/
+/electrobusiness-v6-local.zip
+/electrobusiness-v6-local/
+/REVISION
 
 # Logok és cache
-/storage/logs
-/storage/framework/cache
-/storage/framework/sessions
-/storage/framework/views
+/storage/framework/*
+!/storage/framework/.gitignore
+!/storage/framework/cache/
+!/storage/framework/sessions/
+!/storage/framework/views/
+
 
 # Laravel Mix / Vite build output
 /public/js
 /public/css
 /public/mix-manifest.json
 /public/hot
+/public/.laravel-path.php
 /public/build
 
 # IDE / Editor specifikus
@@ -39,11 +41,17 @@ Desktop.ini
 
 # tesztek
 /.phpunit.result.cache
+/.phpunit.cache/
 
 # Lokális adatbázismentés vagy dump fájlok
 *.sql
 *.sqlite
-localhost.sql
 
-# saját roadmap fájl
-laravel_webshop_roadmap_prioritized(1).md
+# Deploy-generated runtime paths and host logs
+/bootstrap/public-path.php
+/public/media
+/public/error_log
+
+# Stray host logs and local env copies never belong in git
+/app/storage/
+/storage/backups/

@@ -1,11 +1,7 @@
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@500&display=swap');
-@import '../../node_modules/bootstrap-icons/font/bootstrap-icons.css';
-
-
-
 $bg-img: url('/assets/blackbg.jpg');
 
 @import '_global.sass';
+@import '_compat.sass';
 @import '_variables';
 
 @import 'partials/_nav';
@@ -29,3 +25,4 @@ $bg-img: url('/assets/blackbg.jpg');
 
 @import './pages/components/productBox.sass';
 @import './pages/components/popup.sass';
+@import './pages/m14.sass';

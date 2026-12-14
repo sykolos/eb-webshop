@@ -1,148 +1,30 @@
 @extends('layouts.admin')
 @section('title', 'Kiemelt termékek')
 @section('content')
-
-<h1 class="page-title">Kiemelt termékek</h1>
-
-<div class="container">
-    <div class="card mb-4" id="live-box">
-        <div class="card-header bg-dark primary text-white">
-            <h5 class="mb-0">Kiemelt termékek élőben</h5>
-        </div>
-        <div class="card-body p-0">
-            <div class="table-responsive">
-                <table class="table table-sm mb-0" id="recommended-live-table">
-                    <thead>
-                        <tr>
-                            <th>#</th>
-                            <th>Cikkszám</th>
-                            <th>Megnevezés</th>
-                        </tr>
-                    </thead>
-                    <tbody></tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-
-    <form method="POST" action="{{ route('adminpanel.recommended.update') }}">
+<main class="container" data-recommended-root>
+    <h1>Kiemelt termékek</h1>
+    <section class="card"><div class="card-header bg-dark text-white"><h2>Aktuális sorrend</h2></div><div class="table-responsive"><table class="table" id="recommended-live-table"><thead><tr><th>#</th><th>Cikkszám</th><th>Megnevezés</th><th>Művelet</th></tr></thead><tbody></tbody></table></div></section>
+    <form method="POST" action="{{ route('adminpanel.recommended.update') }}" id="recommended-form">
         @csrf
-
-        <div class="card">
-            <div class="card-header bg-dark text-white">
-                <div class="d-flex justify-content-between align-items-center">
-                    <h5 class="mb-0">Terméklista</h5>
-                    <input type="text" id="product-search" class="form-control w-50" placeholder="Keresés...">
-                </div>
-            </div>
-            <div class="card-body" id="product-table">
-                @include('admin.pages.recommended.table', ['products' => $products, 'recommendedIds' => $recommendedIds])
-            </div>
-        </div>
-
-        <div class="mt-3 text-end">
-            <button type="submit" class="btn btn-success">Mentés</button>
-        </div>
-        <div id="hidden-selected-products"></div>
-
+        <section class="card"><div class="card-header bg-dark text-white"><div class="d-flex justify-content-between align-items-center"><h2>Terméklista</h2><input type="search" id="product-search" class="form-control" placeholder="Keresés..."></div></div><div class="card-body" id="product-table">@include('admin.pages.recommended.table', ['products' => $products, 'recommendedIds' => $recommendedIds])</div></section>
+        <button type="submit" class="btn btn-primary">Mentés</button><div id="hidden-selected-products"></div>
     </form>
-</div>
-
+</main>
 <script>
-window.recommendedIds = @json($recommendedIds);
-window.recommendedData = @json($recommendedData);
-
-$(document).ready(function () {
-    let selectedProductIds = new Set(window.recommendedIds.map(id => id.toString()));
-
-    function logSelected(label = 'Aktuális lista') {
-        console.log(`--- ${label} ---`);
-        console.log('selectedProductIds:', Array.from(selectedProductIds));
-    }
-
-    function renderLiveList() {
-        const $tbody = $('#recommended-live-table tbody');
-        $tbody.empty();
-
-        if (selectedProductIds.size === 0) {
-            $tbody.append('<tr><td colspan="3" class="text-muted text-center">Nincs jelenleg kiemelt termék</td></tr>');
-            return;
-        }
-
-        selectedProductIds.forEach(id => {
-            let serial = '', title = '';
-
-            // Asztali DOM-ból próbálja kiszedni
-            const $row = $('.product-checkbox[value="' + id + '"]').closest('tr');
-            if ($row.length) {
-                serial = $row.find('td:nth-child(3)').text().trim();
-                title = $row.find('td:nth-child(4)').text().trim();
-            } else if (window.recommendedData[id]) {
-                serial = window.recommendedData[id].serial_number;
-                title = window.recommendedData[id].title;
-            }
-
-            $tbody.append(`<tr data-id="${id}"><td>${id}</td><td>${serial}</td><td>${title}</td></tr>`);
-        });
-    }
-
-    function bindCheckboxes() {
-        $('.product-checkbox').off('change').on('change', function () {
-            const id = $(this).val();
-            if ($(this).is(':checked')) {
-                selectedProductIds.add(id);
-            } else {
-                selectedProductIds.delete(id);
-            }
-
-            // tükrözzük az állapotot az összes azonos értékű checkboxra (mobil + desktop)
-            $('.product-checkbox[value="' + id + '"]').prop('checked', selectedProductIds.has(id));
-
-            logSelected('Pipa változás után');
-            renderLiveList();
-        });
-    }
-
-    $('#recommended-live-table tbody').on('click', 'tr[data-id]', function () {
-        const id = $(this).data('id').toString();
-        selectedProductIds.delete(id);
-        $('.product-checkbox[value="' + id + '"]').prop('checked', false);
-        logSelected('Élő lista sorból törlés után');
-        renderLiveList();
-    });
-
-    $('#product-search').on('input', function () {
-        const query = $(this).val();
-        $.get('/adminpanel/recommended/ajax', { q: query }, function (data) {
-            $('#product-table').html(data.html);
-            bindCheckboxes();
-            logSelected('AJAX újralekérés után');
-            renderLiveList();
-        });
-    });
-
-    $('form').off('submit').on('submit', function () {
-        const $container = $('#hidden-selected-products');
-        $container.empty();
-
-        const ids = Array.from(selectedProductIds);
-
-        console.log('📤 Form elküldés: hidden input lista', ids);
-
-        if (ids.length === 0) {
-            $container.append('<input type="hidden" name="products[]" value="__empty__">');
-        } else {
-            ids.forEach(id => {
-                $container.append('<input type="hidden" name="products[]" value="' + id + '">');
-            });
-        }
-    });
-
-    bindCheckboxes();
-    logSelected('Inicializálás után');
-    renderLiveList();
+document.addEventListener('DOMContentLoaded', () => {
+    const root = document.querySelector('[data-recommended-root]');
+    if (!root) return;
+    let selected = new Set(@json($recommendedIds).map(String));
+    const data = @json($recommendedData);
+    const table = document.querySelector('#recommended-live-table tbody');
+    const updateUrl = () => { const url = new URL(location.href); const query = document.querySelector('#product-search').value; query ? url.searchParams.set('search', query) : url.searchParams.delete('search'); selected.size ? url.searchParams.set('selected', [...selected].join(',')) : url.searchParams.delete('selected'); history.replaceState({}, '', url); };
+    const syncChecks = () => document.querySelectorAll('.product-checkbox').forEach((box) => { box.checked = selected.has(box.value); });
+    const render = () => { table.replaceChildren(); const ids = [...selected]; if (!ids.length) { table.innerHTML = '<tr><td colspan="4">Nincs jelenleg kiemelt termék.</td></tr>'; return; } ids.forEach((id, index) => { const record = data[id] || {}; const row = document.createElement('tr'); row.innerHTML = `<td>${index + 1}</td><td>${record.serial_number || id}</td><td>${record.title || 'Termék'}</td><td><button class="btn btn-outline-secondary" type="button" data-move="-1" data-id="${id}" ${index === 0 ? 'disabled' : ''}>Fel</button> <button class="btn btn-outline-secondary" type="button" data-move="1" data-id="${id}" ${index === ids.length - 1 ? 'disabled' : ''}>Le</button> <button class="btn btn-outline-danger" type="button" data-remove="${id}">Eltávolítás</button></td>`; table.append(row); }); };
+    root.addEventListener('change', (event) => { if (!event.target.matches('.product-checkbox')) return; event.target.checked ? selected.add(event.target.value) : selected.delete(event.target.value); syncChecks(); render(); updateUrl(); });
+    table.addEventListener('click', (event) => { const move = event.target.closest('[data-move]'); const remove = event.target.closest('[data-remove]'); const ids = [...selected]; if (remove) selected.delete(remove.dataset.remove); if (move) { const index = ids.indexOf(move.dataset.id); const target = index + Number(move.dataset.move); if (target >= 0 && target < ids.length) [ids[index], ids[target]] = [ids[target], ids[index]]; selected = new Set(ids); } syncChecks(); render(); updateUrl(); });
+    let searchTimer; document.querySelector('#product-search').addEventListener('input', (event) => { updateUrl(); clearTimeout(searchTimer); searchTimer = setTimeout(async () => { const url = new URL('/adminpanel/recommended/ajax', location.origin); url.searchParams.set('q', event.target.value); const response = await fetch(url, {headers: {Accept: 'application/json'}}); const result = await response.json(); document.querySelector('#product-table').innerHTML = result.html || ''; syncChecks(); }, 300); });
+    document.querySelector('#recommended-form').addEventListener('submit', () => { const target = document.querySelector('#hidden-selected-products'); target.replaceChildren(); (selected.size ? [...selected] : ['__empty__']).forEach((id) => { const input = document.createElement('input'); input.type = 'hidden'; input.name = 'products[]'; input.value = id; target.append(input); }); });
+    syncChecks(); render(); updateUrl();
 });
 </script>
-
-
 @endsection

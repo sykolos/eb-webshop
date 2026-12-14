@@ -1,0 +1,36 @@
+# Electrobusiness projektátadás
+
+Állapotfelmérés: 2026. december 9. A mindenkori feladatlista, üzleti döntések és kiadási bizonyítékok a [fejlesztési checklistben](FEJLESZTESI-CHECKLIST.md) vannak. Új agent a [gyökér AGENTS.md](../AGENTS.md) alapján induljon. A tesztkiadás menete a [staging útmutatóban](STAGING-RUNBOOK.md) található.
+
+## Milyen volt, és mi az átépítés célja?
+
+A kiindulás egy működő Laravel 9 webshop volt régebbi Blade, Bootstrap és jQuery felülettel. Már kezelte a partnereket, az egyedi árakat, kedvezményeket, csomagolást, rendeléseket és adminisztrációt. A külön v6 ZIP egy Next/React felületi prototípus volt, böngészőben tárolt demóállapottal. A régi Laravelben az ár- és kosárlogika több helyen élt, a rendelésmentésből hiányzott az egységes tranzakció, a kiadási folyamat és a regressziós lefedettség bővítésre szorult. [Kiinduló felmérés](ATEPITESI-TERV.md)
+
+A cél a v6 vizuális és használati élmény átültetése a meglévő Laravel webshopba, a partneri árazás, jogosultságok, rendelési szabályok és történeti adatok megőrzésével. A vendég böngészheti a katalógust, a jóváhagyott partner saját árral rendelhet, az admin pedig a meglévő ügyviteli feladatokat kezeli. Az átépítés önálló, tesztelhető staging kiadásokra bomlott.
+
+## Mit oldottunk meg, és hogyan?
+
+| Terület | Az elvégzett munka |
+| --- | --- |
+| M00–M04 · Terv, kiadás és backend | A ZIP, a kívánságlista és a régi Laravel összevetéséből feladatazonosítók, üzleti döntések és kiadási kapuk készültek. A GitHub Actions külön ellenőrzi és csomagolja a kiadást, a távoli telepítő ellenőrzi a csomagot és megőrzi a futó környezet adatait. Laravel 9-ről 12-re frissítettük az alkalmazást, PHPUnit 11-re a teszteket. A rendelés és PDF eléréséhez tulajdonosvédelem került, a nyilvános cache-törlő útvonal megszűnt. A validáció, audit, háttérfeladatok és rekordhoz kötött jogosultságok közös alapot kaptak. |
+| M05, M08, M21–M23 · v6 webshop | A ZIP felülete Blade komponensekre, helyi stílusokra, Vite-ra és natív JS/Alpine interakciókra került át. A Bootstrap/jQuery runtime kivezetése lépésenként történt, a régebbi nézetekhez célzott kompatibilitási stílusok készültek. A főoldal, webshop, termékoldal, keresés, kosár, checkout, belépés és partnerfiók közös v6 megjelenést kapott. A webshop kártyás és lista nézete ugyanazokat az ár- és kosárszabályokat használja. A régi `/quick-order` könyvjelző a webshopra vezet. |
+| M06–M07, M19 · Katalógus és árak | A kategóriafa mélysége szabad, ciklusvédelemmel és öröklődő katalógusszűrőkkel. A `PricingService` közös szerveroldali számítást ad a katalógusnak, kosárnak és rendelésnek. Rögzítettük és regressziós tesztekkel védjük a fix partnerár elsőbbségét, a kategória- és extra kedvezmény összeadását, a kerekítést és a kiszerelés szerinti számítást. Az admin ármátrixot és tömeges szerkesztési lehetőséget kapott. A termékenkénti elérhetőségi státusz történetet és auditot vezet, az import és a webshop is közös státuszforrást használ. |
+| M09–M12 · Vásárlás és admin ügyvitel | A kosár adatbázisba került, szerveroldali mennyiség- és kiszerelés-ellenőrzéssel. A checkout egy tranzakcióban menti a rendelést és tételeit, ismételt beküldés elleni védelemmel és rendeléskori árpillanatképpel. Elkészült a partneri regisztrációkérés, adminjóváhagyás, rendeléstörténet, cím- és fiókkezelés. Az admin kezelheti a partnereket, a rendelésállapotokat és a kézi rendelésrögzítést. Az elmúlt kiadásokban a kosárba helyezés szerveroldali előnézetet, az admin külön belépési útvonalat, a belépett fejléc látható kijelentkezést kapott. |
+| M13–M15, M20 · Adatcsere, tartalom és riportok | Készült validált XLSX-import és jogosultsághoz kötött üzleti export. A főoldali hero, úszó banner és ajánlatok adminból szerkeszthetők, külön képváltozatokkal. Az ajánlatmegjelenítés a meglévő árazásra épül. A dashboard nettó forgalom alapján rangsorolja a termékeket, az inaktivitást az utolsó rendelésből számolja. A kosárfigyelés és a hozzájárulásos első feles aktivitásmérés technikai alapja elkészült. |
+| M16–M18 · Kommunikáció | Az emailközpont sablonokat, előnézetet, címzettkört és sorba állított küldést kezel. Az automatizmusok ismétlésvédelemmel, címzett- és preferencia-ellenőrzéssel készültek, az alapértelmezett szabályok kikapcsolt állapotban vannak. A ticket támogatja a saját rendeléshez kötést, partneri és belső megjegyzéseket, felelőst, státuszt és privát csatolmányt. A D13 döntés szerint a support csatornája a ticket. |
+| M21–M23 · Stagingen javított eltérések | A Laravel publikus médiaútvonala megoldotta a staging Apache storage-linkjén jelentkező kép-404-eket. Régi staging adatbázis-sémákhoz több migrációt hozzá kellett igazítani, és kezelni kellett a megszakadt ticketmigráció folytatását. A smoke ellenőrzés átmeneti válaszhibánál újrapróbál. Elkészültek az állapotvégpontok, biztonsági headerek, integritás- és kapacitásjelentések. |
+
+Részletes elfogadási feltételek, commitok, futásazonosítók és próbák a [mérföldkövek és a folytatási napló](FEJLESZTESI-CHECKLIST.md) alatt találhatók. Érintett kód kereséséhez a belépési pontok a [Laravel route-ok](../routes/web.php), az [üzleti szolgáltatások](../app/Services), a [Blade layoutok](../resources/views/layouts) és a [funkcionális tesztek](../tests/Feature).
+
+## Hol álltunk meg?
+
+- **M01–M21:** a napló staging-ellenőrzéseket rögzít. M21-ben a staging átadás elkészült, az éles adatpróba, visszaállítási próba és éles kiadási döntés külön nyitott. Az átadáskori M21 teljes tesztfutás 118 tesztet és 546 assertiont dokumentált. [M21 átadási dokumentáció](M21-ATADAS.md)
+- **M22:** a Laravel v6 főoldal, a kereső és a publikus képek stagingen működtek a rögzített próbákon. A végleges hero/banner és jóváhagyott üzleti tartalom (M22.14), valamint az élő partneri átvétel (M22.17) nyitott. [Főoldali médiakiadás](https://github.com/sykolos/eb-webshop/actions/runs/39033613954)
+- **M23:** a közös v6 felület, a kártyás/lista nézet, a kosár-előnézet és az admin fejléc javításai stagingre kerültek. Az utolsó dokumentált staging SHA `194e73f32353432d631228d7fee4458bc748580d`. A következő QA az M23.06/M23.K5: 390, 768 és 1440 px, vendég, partner és admin, partneri kosár/checkout, képek, fókusz és vendégoldali ármentesség. [Utolsó dokumentált kiadás](https://github.com/sykolos/eb-webshop/actions/runs/40486009805)
+- **Friss ellenőrzés, 2026. december 9.:** a staging `/health/live` és `/health/ready` HTTP 200-at adott. A GitHub távoli `develop` ága a fenti SHA-ra mutat. A stagingen futó revision bizonyítéka a dokumentált kiadási futás. [Staging](https://ebtest.dekor26.hu)
+
+Függő üzleti kérdés a munkakörök végleges kiosztása, a végleges kép- és jogi tartalom, valamint a külső mérési és email-szolgáltató. A mennyiségi készlet/foglalás és az új akciós árprioritás külön új üzleti igény lenne. Az aktuális határokat a [D01–D16 döntések](FEJLESZTESI-CHECKLIST.md#eltérések-és-döntési-napló) rögzítik.
+
+## Új kérések felvétele
+
+Az új kéréseket a [checklist új igényeihez](FEJLESZTESI-CHECKLIST.md#új-igények) vezetjük fel. Egy kéréshez elég megadni, melyik képernyőről vagy folyamatról van szó, jelenleg mi történik, és mit szeretnél helyette látni. A reprodukciós lépéseket, elfogadási feltételeket, érintett döntéseket és a staging ellenőrzést a kérés alapján rögzítjük. A már meglévő mérföldkövek azonosítói megmaradnak.

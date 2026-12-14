@@ -1,11 +1,16 @@
 @extends('layouts.admin')
 @section('title','Termék feltöltés')
 @section('content')
+<?php
+// Sort categories and units alphabetically
+$sortedCategories = collect($categories)->sortBy('name');
+$sortedUnits = collect($product_units)->sortBy('unit');
+?>
 <h1 class="page-title">Termék feltöltés</h1>
 <div class="container">
     <div class="row mb-5">
         <div class="col-12">
-            <a href="{{ route('adminpanel.products') }}" class="btn btn-secondary mb-3">
+            <a href="{{ route('adminpanel.products') }}{{ request()->getQueryString() ? '?' . request()->getQueryString() : '' }}" class="btn btn-secondary mb-3">
                 ← Vissza a termékekhez
             </a>
             <div class="card">
@@ -43,9 +48,9 @@
                             <div class="col-md-6">
                                 <div class="form-group">
                                     <label for="category_id">Kategória</label>
-                                    <select name="category_id" id="category_id" class="form-control @error('category_id') is-invalid @enderror">
+                                    <select name="category_id" id="category_id" class="form-select @error('category_id') is-invalid @enderror">
                                     <option value="">--- Select category ---</option>
-                                    @foreach ($categories as $category)
+                                    @foreach ($sortedCategories as $category)
                                         <option value="{{$category->id}}" {{old('category_id')==$category->id ? 'selected' : ''}}> {{$category->name}} </option>
                                     @endforeach
                                 </select>
@@ -72,8 +77,8 @@
                             <div class="col-md-6">
                                 <div class="form-group">
                                     <label for="colors">Mennyiségi egység</label>
-                                    <select name="unit_id" id="unit_id" class="form-control @error('unit_id') is-invalid @enderror" >
-                                        @foreach($product_units as $unit)
+                                    <select name="unit_id" id="unit_id" class="form-select @error('unit_id') is-invalid @enderror" >
+                                        @foreach($sortedUnits as $unit)
                                         <option value="{{$unit->id}}" {{old('unit_id')==$unit->id ? 'selected' : ''}}>{{$unit->unit}}({{$unit->quantity}}{{$unit->measure}})</option>
                                         @endforeach
                                     </select>
@@ -123,4 +128,5 @@
         </div>
     </div>
 </div>
+
 @endsection

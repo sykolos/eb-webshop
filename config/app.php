@@ -56,6 +56,10 @@ return [
 
     'url' => env('APP_URL', 'http://localhost'),
 
+    // Comma separated extra Host header values accepted besides APP_URL and
+    // its subdomains (App\Http\Middleware\TrustHosts).
+    'trusted_hosts' => env('TRUSTED_HOSTS', ''),
+
     'asset_url' => env('ASSET_URL', null),
 
     /*
@@ -82,7 +86,7 @@ return [
     |
     */
 
-    'locale' => 'en',
+    'locale' => env('APP_LOCALE', 'hu'),
 
     /*
     |--------------------------------------------------------------------------
@@ -108,7 +112,7 @@ return [
     |
     */
 
-    'faker_locale' => 'en_US',
+    'faker_locale' => env('APP_FAKER_LOCALE', 'en_US'),
 
     /*
     |--------------------------------------------------------------------------

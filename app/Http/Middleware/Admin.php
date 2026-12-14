@@ -17,11 +17,27 @@ class Admin
      */
     public function handle(Request $request, Closure $next)
     {
-        if(Auth::user() &&Auth::user()->is_admin){
-            
-            return $next($request);
-
+        if (!Auth::check()) {
+            return redirect()->route('login');
         }
-        return redirect('/login');
+
+        if (!Auth::user()->hasPermission('admin.access')) {
+            abort(403);
+        }
+
+        $user = Auth::user();
+
+        if (config('two_factor.required') && $user->is_admin && !$user->hasTwoFactorEnabled()
+            && !$request->routeIs('admin.2fa.setup', 'admin.2fa.confirm')) {
+            return redirect()->route('admin.2fa.setup')
+                ->with('warning', 'Az adminfelület használatához kapcsold be a kétlépcsős belépést.');
+        }
+
+        $verifiedKey = config('two_factor.verified_session_key');
+        if ($user->hasTwoFactorEnabled() && $request->session()->get($verifiedKey) !== $user->id) {
+            return redirect()->route('admin.2fa.challenge');
+        }
+
+        return $next($request);
     }
 }

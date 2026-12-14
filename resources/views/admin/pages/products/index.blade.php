@@ -1,107 +1,21 @@
 @extends('layouts.admin')
-@section('title','Termékek')
+@section('title', 'Termékek')
 @section('content')
-<h1 class="page-title">Termékek</h1>
-
-<div class="container">
-    <div class="text-end mb-3">
-        <a href="{{ route('adminpanel.products.create') }}" class="btn btn-primary">Create Product</a>
-    </div>
-
-    {{-- Szűrő card --}}
-    <div class="card mb-3">
-        <div class="card-header bg-dark text-white">
-            <h5>Szűrés</h5>
+@php($sortedCategories = collect($categories)->sortBy('name'))
+<main class="container">
+    <div class="d-flex justify-content-between align-items-center"><h1>Termékek</h1><a href="{{ route('adminpanel.products.create') }}" class="btn btn-primary">Új termék</a></div>
+    <form id="product-filter-form" class="card" method="get" action="{{ route('adminpanel.products') }}">
+        <div class="card-body row">
+            <div class="col-md-3"><label for="product-search">Keresés</label><input id="product-search" type="search" name="search" class="form-control" value="{{ request('search') }}"></div>
+            <div class="col-md-3"><label for="product-category">Kategória</label><select id="product-category" name="category_id" class="form-select"><option value="">Összes</option>@foreach($sortedCategories as $category)<option value="{{ $category->id }}" @selected((string) request('category_id') === (string) $category->id)>{{ $category->name }}</option>@endforeach</select></div>
+            <div class="col-md-2"><label for="from-date">Dátumtól</label><input id="from-date" type="date" name="from_date" class="form-control" value="{{ request('from_date') }}"></div>
+            <div class="col-md-2"><label for="to-date">Dátumig</label><input id="to-date" type="date" name="to_date" class="form-control" value="{{ request('to_date') }}"></div>
+            <div class="col-md-2"><button class="btn btn-primary" type="submit">Szűrés</button></div>
         </div>
-        
-        <div class="card-body">
-            <form id="product-filter-form">
-                <div class="row g-2 align-items-end">
-                    <div class="col-md-3">
-                        <input type="text" name="search" class="form-control" placeholder="Keresés név alapján">
-                    </div>
-                    
-                    <div class="col-md-2">
-                        <select name="category_id" class="form-select">
-                            <option value="">-- Kategória --</option>
-                            @foreach ($categories as $category)
-                                <option value="{{ $category->id }}">{{ $category->name }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="col-md-2">
-                        <input type="date" name="from_date" class="form-control">
-                    </div>
-                    <div class="col-md-2">
-                        <input type="date" name="to_date" class="form-control">
-                    </div>
-                    <div class="col-md-1">
-                        <button type="submit" class="btn btn-primary w-100">Szűrés</button>
-                    </div>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    {{-- Spinner --}}
-    <div class="text-center my-3" id="spinner" style="display: none;">
-        <div class="spinner-border text-primary" role="status">
-            <span class="visually-hidden">Töltés...</span>
-        </div>
-    </div>
-
-    {{-- Terméklista AJAX-szal frissül --}}
-    <div id="products-list">
-        @include('admin.pages.products.partials.list', ['products' => $products, 'units' => $units])
-    </div>
-</div>
+    </form>
+    <div id="products-list">@include('admin.pages.products.partials.list', ['products' => $products, 'units' => $units])</div>
+</main>
 <script>
-$(document).ready(function () {
-    const form = $('#product-filter-form');
-    const spinner = $('#spinner');
-    const listContainer = $('#products-list');
-
-    spinner.hide();
-
-    form.on('submit', function (e) {
-        e.preventDefault();
-        spinner.show();
-        $.ajax({
-            url: '{{ route('adminpanel.products') }}',
-            type: 'GET',
-            data: form.serialize(),
-            success: function (data) {
-                listContainer.html(data);
-            },
-            complete: function () {
-                spinner.hide();
-            },
-            error: function () {
-                alert('Hiba történt a szűrés során.');
-            }
-        });
-    });
-
-    $(document).on('click', '#products-list .pagination a', function (e) {
-        e.preventDefault();
-        const url = $(this).attr('href');
-        spinner.show();
-        $.ajax({
-            url: url,
-            type: 'GET',
-            data: form.serialize(),
-            success: function (data) {
-                listContainer.html(data);
-            },
-            complete: function () {
-                spinner.hide();
-            },
-            error: function () {
-                alert('Hiba történt a lapozás során.');
-            }
-        });
-    });
-});
+document.querySelector('#product-filter-form')?.addEventListener('submit', (event) => { event.currentTarget.querySelector('button').disabled = true; });
 </script>
 @endsection
-

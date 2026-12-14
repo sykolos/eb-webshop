@@ -31,7 +31,9 @@ return [
     |
     */
 
-    'lifetime' => env('SESSION_LIFETIME', 120),
+    // Capped at 12 hours: a stolen session cookie must not stay valid for
+    // months. Long-lived sign-in is handled by the "remember me" cookie.
+    'lifetime' => min((int) env('SESSION_LIFETIME', 480), 720),
 
     'expire_on_close' => false,
 
@@ -168,7 +170,7 @@ return [
     |
     */
 
-    'secure' => env('SESSION_SECURE_COOKIE'),
+    'secure' => env('SESSION_SECURE_COOKIE', env('APP_ENV') !== 'local'),
 
     /*
     |--------------------------------------------------------------------------
@@ -196,6 +198,6 @@ return [
     |
     */
 
-    'same_site' => 'lax',
+    'same_site' => env('SESSION_SAME_SITE', 'lax'),
 
 ];
