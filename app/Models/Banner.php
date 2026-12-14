@@ -17,6 +17,7 @@ class Banner extends Model
 
     protected $casts = [
         'is_published' => 'boolean',
+        'image_only' => 'boolean',
         'starts_at' => 'datetime',
         'ends_at' => 'datetime',
     ];

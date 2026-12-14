@@ -6,6 +6,19 @@
 @php($highlightedProducts = $highlighted->pluck('product')->filter()->take(4))
 @php($newProducts = $latestProducts->take(4))
 
+@if($hero?->image_only)
+{{-- Image-only banner: the image carries its own text, so it is shown whole, without overlay or crop. --}}
+<section class="home-v6-hero-image" aria-label="{{ $hero->title ?: $hero->alt_text }}">
+    <h1 class="sr-only">{{ $hero->title ?: $hero->alt_text }}</h1>
+    @if($hero->link_url)<a href="{{ $hero->link_url }}">@endif
+    <picture>
+        <source media="(max-width: 520px)" srcset="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($hero->mobile_path) }}">
+        <source media="(max-width: 1024px)" srcset="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($hero->tablet_path) }}">
+        <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($hero->desktop_path) }}" alt="{{ $hero->alt_text ?: $hero->title }}">
+    </picture>
+    @if($hero->link_url)</a>@endif
+</section>
+@else
 <section class="home-v6-hero">
     @if($hero)
         <picture class="home-v6-hero__image">
@@ -35,6 +48,7 @@
         <aside class="home-v6-hero__note" aria-label="Főoldali kiemelés"><span>EB / 2026</span><strong>Szakmai<br>beszerzés<br>egyszerűbben.</strong><small>{{ $highlightedProducts->count() }} kiemelt termék</small></aside>
     </div>
 </section>
+@endif
 
 @if($floating)
     <aside class="home-v6-floating-banner" aria-label="{{ $floating->alt_text }}">

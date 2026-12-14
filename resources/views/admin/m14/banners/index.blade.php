@@ -14,6 +14,7 @@
         <div class="v6-section__header"><div><span class="v6-eyebrow">M14.01–M14.03</span><h2>Új banner</h2><p>Aktuális akcióhoz vagy termékkategóriához kapcsolható. Ellenőrizetlen kedvezményt ne írj a képre.</p></div></div>
         <div class="v6-form-grid">
             <label>Hely<select name="slot" required><option value="hero">Hero</option><option value="floating">Úszó banner</option></select></label>
+            <label class="v6-check"><input type="hidden" name="image_only" value="0"><input type="checkbox" name="image_only" value="1" @checked(old('image_only'))> Csak kép (felirat és vágás nélkül)</label>
             <label>Kinek látszik<select name="audience">@foreach(\App\Models\Banner::AUDIENCES as $value => $label)<option value="{{ $value }}" @selected(old('audience', 'all') === $value)>{{ $label }}</option>@endforeach</select></label>
             <label>Sorrend<input type="number" name="sort_order" min="0" max="100000" value="0"></label>
             <label>Cím<input name="title" maxlength="191" value="{{ old('title') }}"></label>
@@ -39,7 +40,7 @@
         @forelse($banners as $banner)
             <tr>
                 <td>@if($banner->mobile_path)<img class="v6-media-thumb" src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($banner->mobile_path) }}" alt="">@endif</td>
-                <td><strong>{{ $banner->title ?: 'Névtelen banner' }}</strong><small>{{ strtoupper($banner->slot) }} · {{ $banner->audienceLabel() }} · {{ $banner->alt_text }}</small></td>
+                <td><strong>{{ $banner->title ?: 'Névtelen banner' }}</strong><small>{{ strtoupper($banner->slot) }} · {{ $banner->audienceLabel() }}{{ $banner->image_only ? ' · Csak kép' : '' }} · {{ $banner->alt_text }}</small></td>
                 <td><small>{{ $banner->starts_at?->format('Y-m-d H:i') ?: 'Azonnal' }} – {{ $banner->ends_at?->format('Y-m-d H:i') ?: 'Visszavonásig' }}</small></td>
                 <td><span class="v6-status {{ $banner->is_published ? 'v6-status--success' : 'v6-status--neutral' }}">{{ $banner->is_published ? 'Publikus' : 'Piszkozat' }}</span></td>
                 <td><div class="v6-actions">
