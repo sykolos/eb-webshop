@@ -21,6 +21,12 @@ return [
     // hozzájárulási sáv és nem rögzítünk aktivitási eseményt.
     'analytics_enabled' => (bool) env('ANALYTICS_ENABLED', false),
     'content_version' => 'M14.1',
+    // Egyszeri „Megújultunk” ablak minden látogatónak. A verzió a böngészőben
+    // tárolt kulcs része: új verzióval mindenki újra látja egyszer.
+    'welcome_notice' => [
+        'enabled' => (bool) env('WELCOME_NOTICE_ENABLED', true),
+        'version' => (string) env('WELCOME_NOTICE_VERSION', '2026-12'),
+    ],
     'catalog' => [
         'path' => 'files/catalogus.pdf',
         'name' => 'Electro Business katalógus.pdf',
