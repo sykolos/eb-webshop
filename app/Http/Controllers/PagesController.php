@@ -163,7 +163,10 @@ class PagesController extends Controller
     }
     public function checkout(CartService $carts){
         $id=auth()->user()->id;
-        $user_s=User_shipping::where('user_id','=',$id)->first();
+        // Only complete addresses can be ordered to; the default comes first.
+        $allAddresses = User_shipping::where('user_id', $id)->orderByDesc('is_default')->orderBy('id')->get();
+        $addresses = $allAddresses->filter->isComplete()->values();
+        $user_s = $addresses->first();
         $user_i=User_invoce::where('user_id','=',$id)->first();
         $lines = $carts->lines(auth()->user());
         if ($lines === []) {
@@ -173,6 +176,8 @@ class PagesController extends Controller
         session()->put('checkout_token', $checkout_token);
         return view('pages/checkout', [
             'user_s' => $user_s,
+            'addresses' => $addresses,
+            'incomplete_addresses' => $allAddresses->count() - $addresses->count(),
             'user_i' => $user_i,
             'checkout_token' => $checkout_token,
             'lines' => $lines,

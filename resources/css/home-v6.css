@@ -494,3 +494,5 @@
   .account-v6-dl { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .account-v6-dl dd { margin-bottom: 10px; }
 }
+.checkout-v6-hint { margin: -4px 0 4px; color: var(--eb-muted); font-size: 13px; }
+.checkout-v6-hint a { color: var(--eb-red); font-weight: 700; }
