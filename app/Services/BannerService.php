@@ -19,9 +19,11 @@ final class BannerService
         'mobile' => [900, 1125],
     ];
 
-    public function active(string $slot = 'hero'): ?Banner
+    /** The banner for the current visitor; signed-in and guest visitors can see different banners. */
+    public function active(string $slot = 'hero', ?bool $signedIn = null): ?Banner
     {
-        return Banner::query()->with('offer')->active($slot)->first();
+        return Banner::query()->with('offer')->active($slot)
+            ->visibleTo($signedIn ?? auth()->check())->first();
     }
 
     public function save(array $attributes, array $files, ?Banner $banner = null, bool $publish = false): Banner
@@ -30,6 +32,7 @@ final class BannerService
             $record = $banner ?: new Banner();
             $record->fill([
                 'slot' => $attributes['slot'],
+                'audience' => $attributes['audience'] ?? ($record->audience ?: 'all'),
                 'title' => filled($attributes['title'] ?? null) ? trim($attributes['title']) : null,
                 'alt_text' => trim($attributes['alt_text']),
                 'link_url' => filled($attributes['link_url'] ?? null) ? trim($attributes['link_url']) : null,
@@ -99,7 +102,13 @@ final class BannerService
         return self::SIZES;
     }
 
-    private function storeVariant(UploadedFile $file, string $device): string
+    /** Stores a variant from an image file on disk (legacy import), the same way as an upload. */
+    public function storeVariantFromPath(string $source, string $device): string
+    {
+        return $this->storeVariant($source, $device);
+    }
+
+    private function storeVariant(UploadedFile|string $file, string $device): string
     {
         [$width, $height] = self::SIZES[$device];
         $path = 'banners/'.Str::uuid().'/'.$device.'.webp';

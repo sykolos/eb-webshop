@@ -142,7 +142,7 @@ class AuthController extends Controller
             $user->forceFill(['last_login_at' => now()])->save();
             $audit->record('auth.login', $user);
 
-            if ($user->hasTwoFactorEnabled()) {
+            if (config('two_factor.enabled') && $user->hasTwoFactorEnabled()) {
                 $request->session()->put(config('two_factor.pending_session_key'), $user->id);
                 $request->session()->forget(config('two_factor.verified_session_key'));
 

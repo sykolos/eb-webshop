@@ -229,6 +229,15 @@ telepítés közös `laravel-server-deploy` concurrency csoportban fut, sosem eg
   503-at ad, a `/<titok>` link 302-vel beállítja a bypass sütit, utána ugyanezek
   200-at adnak. A titok és a válaszok nem kerülnek a kimenetbe.
 
+### Admin 2FA
+
+2FA kikapcsolva (ADMIN_2FA_ENABLED=false), bekapcsolás egyeztetés után. A
+`ADMIN_2FA_ENABLED` hiányzó értéke is `false`: nincs kódkérés és nincs
+beállítás-kényszer, akkor sem, ha egy admin korábban beállította; a tárolt
+titkok megmaradnak. Bekapcsolás: `.env`-ben `ADMIN_2FA_ENABLED=true` (és ha
+kötelező legyen, `ADMIN_2FA_REQUIRED=true`), majd `php artisan config:cache`.
+Kizárás esetén: `php artisan admin:2fa-reset email@cim.hu`.
+
 ### Nyitás a tesztek után
 
 1. Böngészőben `https://electrobusiness.hu/<PROD_MAINTENANCE_SECRET>` → a süti

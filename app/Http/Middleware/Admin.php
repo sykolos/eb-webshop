@@ -27,6 +27,10 @@ class Admin
 
         $user = Auth::user();
 
+        if (!config('two_factor.enabled')) {
+            return $next($request);
+        }
+
         if (config('two_factor.required') && $user->is_admin && !$user->hasTwoFactorEnabled()
             && !$request->routeIs('admin.2fa.setup', 'admin.2fa.confirm')) {
             return redirect()->route('admin.2fa.setup')
