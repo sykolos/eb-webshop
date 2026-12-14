@@ -11,6 +11,10 @@ class AdminTwoFactorController extends Controller
 {
     public function challenge(Request $request)
     {
+        if ($off = $this->switchedOff()) {
+            return $off;
+        }
+
         abort_unless($request->user()?->is_admin, 403);
 
         if (!$request->user()->hasTwoFactorEnabled()) {
@@ -26,6 +30,10 @@ class AdminTwoFactorController extends Controller
 
     public function verify(Request $request, TotpService $totp, AuditLogger $audit)
     {
+        if ($off = $this->switchedOff()) {
+            return $off;
+        }
+
         $request->validate(['code' => ['required', 'string', 'min:6', 'max:20']]);
         $user = $request->user();
         abort_unless($user?->is_admin && $user->hasTwoFactorEnabled(), 403);
@@ -54,6 +62,10 @@ class AdminTwoFactorController extends Controller
 
     public function setup(Request $request, TotpService $totp)
     {
+        if ($off = $this->switchedOff()) {
+            return $off;
+        }
+
         $user = $request->user();
         abort_unless($user?->is_admin, 403);
 
@@ -74,6 +86,10 @@ class AdminTwoFactorController extends Controller
 
     public function confirm(Request $request, TotpService $totp, AuditLogger $audit)
     {
+        if ($off = $this->switchedOff()) {
+            return $off;
+        }
+
         $request->validate(['code' => ['required', 'digits:6']]);
         $user = $request->user();
         abort_unless($user?->is_admin && $user->two_factor_secret, 403);
@@ -92,6 +108,10 @@ class AdminTwoFactorController extends Controller
 
     public function disable(Request $request, AuditLogger $audit)
     {
+        if ($off = $this->switchedOff()) {
+            return $off;
+        }
+
         $validated = $request->validate(['password' => ['required', 'string']]);
         $user = $request->user();
         abort_unless($user?->is_admin && $user->hasTwoFactorEnabled(), 403);
@@ -113,5 +133,15 @@ class AdminTwoFactorController extends Controller
         $audit->record('admin.2fa.disabled', $user);
 
         return redirect()->route('adminpanel')->with('success', 'A kétlépcsős belépés kikapcsolva.');
+    }
+
+    /** With ADMIN_2FA_ENABLED=false every 2FA page leads back to the admin panel. */
+    private function switchedOff()
+    {
+        if (config('two_factor.enabled')) {
+            return null;
+        }
+
+        return redirect()->route('adminpanel')->with('warning', 'A kétlépcsős belépés jelenleg ki van kapcsolva.');
     }
 }

@@ -106,7 +106,8 @@ Cél: tudni, pontosan mit cserélünk le, és mit kell megőrizni. Semmit nem m�
 | `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_ENCRYPTION` | a saját, eredeti levelezőszolgáltató adatai (D11) | TE adja meg a szerveren |
 | `MAIL_FROM_ADDRESS` | `noreply@electrobusiness.hu` | ⛔ kötelező |
 | `MAIL_FROM_NAME` | pl. `Electrobusiness` | TE dönt |
-| `ADMIN_2FA_REQUIRED` | `false` (2026-12-13 döntés: egyelőre kikapcsolva; leegyeztetni, majd `true`) | AUTO |
+| `ADMIN_2FA_ENABLED` | nincs megadva = `false` (2026-12-14 döntés: a 2FA teljesen kikapcsolva; egyeztetés után `true`) | AUTO |
+| `ADMIN_2FA_REQUIRED` | `false` (csak `ADMIN_2FA_ENABLED=true` mellett számít) | AUTO |
 | `ANALYTICS_ENABLED` | `false` (D11) | AUTO |
 | `BACKUP_ENABLED`, `BACKUP_PATH`, `BACKUP_KEEP_DATABASE=14`, `BACKUP_KEEP_FILES=4` | IG-006 mentések | AUTO |
 | `LOG_CHANNEL` / `LOG_DAILY_DAYS` | napi napló, 14 nap | AUTO |
@@ -297,7 +298,7 @@ A zárt (titkos linkes) oldalon, a nyitás előtt. Mindent egy kiadási ellenőr
 - [ ] Jelszó-visszaállító levél megérkezik és a link a helyes domainre mutat.
 
 **Admin:**
-- [ ] *(Opcionális, amíg `ADMIN_2FA_REQUIRED=false`)* Belépés, **2FA beállítása minden admin fióknál** (D04: egyelőre mindenki admin, tehát mindenkinek kell hitelesítő app), 2FA kódos belépés újra.
+- [ ] *(Kimarad, amíg `ADMIN_2FA_ENABLED=false`)* Belépés, **2FA beállítása minden admin fióknál** (D04: egyelőre mindenki admin, tehát mindenkinek kell hitelesítő app), 2FA kódos belépés újra.
 - [ ] Dashboard, rendelések: a próbarendelés látszik, státuszváltás, értesítő levél.
 - [ ] Termék szerkesztés, képfeltöltés (új kép a `media` alá kerül és megjelenik), banner.
 - [ ] Partner felvétele / szerkesztése (IG-001), speciális ár módosítás → partner oldalon megjelenik.
@@ -338,7 +339,7 @@ Nem blokkoló, de nyitás után 1–3 napon belül: nem kritikus szöveg- és k�
 - [ ] 0. fázis leltár kész, képek helye ismert, nincs megőrzendő idegen tartalom a public_html-ben (vagy kizárva).
 - [ ] Éles .env kulcsai a 6.1 szerint, APP_KEY változatlan, APP_DEBUG=false.
 - [ ] Cron, mysqldump, PHP-verzió, szabad hely OK.
-- [ ] Nyitott (nem blokkoló): Admin 2FA kötelezővé tétele: leegyeztetni, majd ADMIN_2FA_REQUIRED=true (2026-12-13 döntés: egyelőre kikapcsolva).
+- [ ] Nyitott (nem blokkoló): 2FA kikapcsolva (ADMIN_2FA_ENABLED=false), bekapcsolás egyeztetés után (2026-12-14 döntés: a kód és a meglévő 2FA-titkok megmaradnak, csak nem kéri).
 - [ ] SSL érvényes, SPF/DKIM/DMARC rendben, próbalevél a noreply címről megérkezett.
 - [ ] Éles workflow kész, verify zöld, environment jóváhagyás és secretek beállítva.
 - [ ] A kiadási SHA stagingen telepítve és átvéve.
@@ -392,7 +393,7 @@ Bármelyik „nem” → No-Go: az oldal a régi rendszerrel nyit újra (ha még
 
 ### Nyitott pontok
 
-- [ ] Admin 2FA kötelezővé tétele: leegyeztetni, majd ADMIN_2FA_REQUIRED=true (2026-12-13 döntés: egyelőre kikapcsolva).
+- [ ] 2FA kikapcsolva (ADMIN_2FA_ENABLED=false), bekapcsolás egyeztetés után (2026-12-14 döntés: a kód és a meglévő 2FA-titkok megmaradnak, csak nem kéri).
 
 ## Összefoglaló
 
