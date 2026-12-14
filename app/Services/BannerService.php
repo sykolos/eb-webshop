@@ -13,6 +13,8 @@ final class BannerService
 {
     public const SLOTS = ['hero', 'floating'];
 
+    private const IMAGE_ONLY_MAX_WIDTH = ['desktop' => 1920, 'tablet' => 1200, 'mobile' => 900];
+
     private const SIZES = [
         'desktop' => [1600, 500],
         'tablet' => [1200, 675],
@@ -33,6 +35,7 @@ final class BannerService
             $record->fill([
                 'slot' => $attributes['slot'],
                 'audience' => $attributes['audience'] ?? ($record->audience ?: 'all'),
+                'image_only' => (bool) ($attributes['image_only'] ?? $record->image_only),
                 'title' => filled($attributes['title'] ?? null) ? trim($attributes['title']) : null,
                 'alt_text' => trim($attributes['alt_text']),
                 'link_url' => filled($attributes['link_url'] ?? null) ? trim($attributes['link_url']) : null,
@@ -48,7 +51,7 @@ final class BannerService
             foreach (array_keys(self::SIZES) as $device) {
                 if (isset($files[$device]) && $files[$device] instanceof UploadedFile) {
                     $old = $record->imagePath($device);
-                    $path = $this->storeVariant($files[$device], $device);
+                    $path = $this->storeVariant($files[$device], $device, (bool) $record->image_only);
                     $record->{$device.'_path'} = $path;
                     if ($old) {
                         Storage::disk('public')->delete($old);
@@ -103,16 +106,19 @@ final class BannerService
     }
 
     /** Stores a variant from an image file on disk (legacy import), the same way as an upload. */
-    public function storeVariantFromPath(string $source, string $device): string
+    public function storeVariantFromPath(string $source, string $device, bool $imageOnly = false): string
     {
-        return $this->storeVariant($source, $device);
+        return $this->storeVariant($source, $device, $imageOnly);
     }
 
-    private function storeVariant(UploadedFile|string $file, string $device): string
+    /** Normal banners are cropped to the slot size; image-only banners keep their ratio and are only scaled down. */
+    private function storeVariant(UploadedFile|string $file, string $device, bool $imageOnly = false): string
     {
         [$width, $height] = self::SIZES[$device];
         $path = 'banners/'.Str::uuid().'/'.$device.'.webp';
-        Storage::disk('public')->put($path, Image::read($file)->cover($width, $height)->toWebp(86));
+        $image = Image::read($file);
+        $image = $imageOnly ? $image->scaleDown(width: self::IMAGE_ONLY_MAX_WIDTH[$device]) : $image->cover($width, $height);
+        Storage::disk('public')->put($path, $image->toWebp(86));
         return $path;
     }
 }

@@ -95,6 +95,8 @@ class BannerAudienceTest extends TestCase
         $courbi = Banner::where('title', 'Fedezze fel Courbi kínálatunkat')->firstOrFail();
         $wago = Banner::where('title', 'WAGO akciós árlista')->firstOrFail();
         $this->assertSame(['guest', 'partner'], [$courbi->audience, $wago->audience]);
+        $this->assertFalse($courbi->image_only);
+        $this->assertTrue($wago->image_only);
         $this->assertTrue($courbi->is_published && $wago->is_published);
         $this->assertSame('/shop', $wago->link_url);
         $this->assertSame('Akciós termékek megtekintése', $wago->link_label);
@@ -102,5 +104,48 @@ class BannerAudienceTest extends TestCase
             Storage::disk('public')->assertExists($wago->imagePath($device));
             $this->assertStringEndsWith('.webp', $wago->imagePath($device));
         }
+    }
+
+    public function test_image_only_hero_has_no_overlay_text_and_links_the_whole_image(): void
+    {
+        $this->withoutVite();
+        $banner = $this->banner('WAGO akciós árlista', 'all');
+        $banner->update(['image_only' => true, 'link_url' => '/shop', 'link_label' => 'Akciós termékek megtekintése']);
+
+        $html = $this->get('/')->assertOk()->getContent();
+        $this->assertStringContainsString('home-v6-hero-image', $html);
+        $this->assertStringNotContainsString('home-v6-hero__copy', $html);
+        $this->assertStringNotContainsString('Akciós termékek megtekintése', $html);
+        $this->assertMatchesRegularExpression('#<a href="/shop">\s*<picture>#', $html);
+    }
+
+    public function test_normal_hero_keeps_the_overlay(): void
+    {
+        $this->withoutVite();
+        $this->banner('Fedezze fel Courbi kínálatunkat', 'all');
+
+        $html = $this->get('/')->assertOk()->getContent();
+        $this->assertStringContainsString('home-v6-hero__copy', $html);
+        $this->assertStringNotContainsString('home-v6-hero-image', $html);
+    }
+
+    public function test_image_only_upload_keeps_the_aspect_ratio(): void
+    {
+        Storage::fake('public');
+        $admin = User::factory()->create(['is_admin' => true]);
+
+        $this->actingAs($admin)->post(route('adminpanel.banners.store'), [
+            'slot' => 'hero', 'alt_text' => 'Kép', 'title' => 'Csak kép', 'image_only' => '1',
+            'desktop' => UploadedFile::fake()->image('d.jpg', 2400, 1000),
+            'tablet' => UploadedFile::fake()->image('t.jpg', 1000, 500),
+            'mobile' => UploadedFile::fake()->image('m.jpg', 1800, 2000),
+        ])->assertSessionHasNoErrors();
+
+        $banner = Banner::where('title', 'Csak kép')->firstOrFail();
+        $this->assertTrue($banner->image_only);
+        $size = fn (string $device) => getimagesizefromstring(Storage::disk('public')->get($banner->imagePath($device)));
+        $this->assertSame([1920, 800], array_slice($size('desktop'), 0, 2));
+        $this->assertSame([1000, 500], array_slice($size('tablet'), 0, 2));
+        $this->assertSame([900, 1000], array_slice($size('mobile'), 0, 2));
     }
 }

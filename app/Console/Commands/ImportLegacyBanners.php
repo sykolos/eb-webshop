@@ -25,6 +25,7 @@ class ImportLegacyBanners extends Command
             'alt_text' => 'Courbi Banner',
             'link_label' => 'Termékek megtekintése',
             'audience' => 'guest',
+            'image_only' => false,
             'images' => ['desktop' => 'img/courbi_banner.jpg', 'tablet' => 'img/courbi_banner.jpg', 'mobile' => 'img/courbi_banner.jpg'],
         ],
         [
@@ -32,6 +33,8 @@ class ImportLegacyBanners extends Command
             'alt_text' => 'WAGO akciós banner',
             'link_label' => 'Akciós termékek megtekintése',
             'audience' => 'partner',
+            // The WAGO image carries its own text and prices: shown whole, uncropped, without overlay.
+            'image_only' => true,
             'images' => ['desktop' => 'img/wago_banner_updated.jpg', 'tablet' => 'img/wago_banner_updated.jpg', 'mobile' => 'img/wago_banner_mobile_updated.jpg'],
         ],
     ];
@@ -55,6 +58,7 @@ class ImportLegacyBanners extends Command
             $banner = new Banner([
                 'slot' => 'hero',
                 'audience' => $legacy['audience'],
+                'image_only' => $legacy['image_only'],
                 'title' => $legacy['title'],
                 'alt_text' => $legacy['alt_text'],
                 'link_url' => '/shop',
@@ -63,7 +67,7 @@ class ImportLegacyBanners extends Command
                 'is_published' => true,
             ]);
             foreach ($legacy['images'] as $device => $source) {
-                $banner->{$device.'_path'} = $banners->storeVariantFromPath(public_path($source), $device);
+                $banner->{$device.'_path'} = $banners->storeVariantFromPath(public_path($source), $device, $legacy['image_only']);
             }
             $banner->save();
             $this->info('Létrehozva és publikálva: '.$legacy['title'].' ('.Banner::AUDIENCES[$legacy['audience']].')');
